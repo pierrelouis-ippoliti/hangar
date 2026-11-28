@@ -99,3 +99,40 @@ stages:
     outs:
       - results/v0/index-manifest.json:
           cache: false
+
+  # Answer the 50 seed questions and write the scoring sheet. A release
+  # run: it refuses a checkout with changed or untracked files, so the
+  # committed results point at the exact code that ran. Commit dvc.lock
+  # first when an earlier stage changed it. DVC would delete the outputs
+  # before the run, which itself dirties the checkout, so they persist and
+  # the run replaces them. The scoring sheet is not a DVC output: it is
+  # scored by hand, and DVC would rerun the 50 questions over the scores.
+  # Needs Qdrant running and MISTRAL_API_KEY set.
+  seed-run:
+    cmd: hangar seed run --release --config configs/pipelines/v0.yaml
+    deps:
+      - eval/seed/questions.jsonl
+      - prompts/answer-v0.md
+      - results/v0/index-manifest.json
+      - src/hangar/core/questions.py
+      - src/hangar/core/records.py
+      - src/hangar/evaluation
+      - src/hangar/generation
+      - src/hangar/retrieval
+      - src/hangar/pipelines/answer.py
+      - src/hangar/pipelines/seed.py
+    params:
+      - configs/pipelines/v0.yaml:
+          - corpus.snapshot
+          - embedding
+          - retrieval
+          - generation
+          - prices
+          - run.name
+    outs:
+      - results/v0/seed-run.jsonl:
+          cache: false
+          persist: true
+      - results/v0/run.json:
+          cache: false
+          persist: true
