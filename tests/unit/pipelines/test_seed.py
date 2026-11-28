@@ -154,7 +154,7 @@ def test_an_invalid_question_stops_the_run_before_any_answer(
     assert not (workspace / "results").exists()
 
 
-def test_a_release_run_outside_a_git_checkout_publishes_nothing(
+def test_a_release_run_outside_a_git_checkout_writes_nothing(
     fixture_corpus: FixtureCorpus, workspace: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # The temporary folder is not a git checkout, so the commit is unknown.
@@ -165,6 +165,7 @@ def test_a_release_run_outside_a_git_checkout_publishes_nothing(
         seed(fixture_corpus, release=True)
 
     assert not (workspace / "results").exists()
+    assert not (fixture_corpus.data_dir / "runs").exists()
 
 
 def test_a_missing_api_key_stops_the_run_before_anything_is_read(

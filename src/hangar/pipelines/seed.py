@@ -28,7 +28,7 @@ from hangar.pipelines.answer import AnswerPipeline
 from hangar.pipelines.ask import PROMPTS_DIR
 from hangar.pipelines.provenance import code_version
 from hangar.pipelines.registry import build_llm_client
-from hangar.pipelines.runs import AnsweringRun
+from hangar.pipelines.runs import AnsweringRun, require_clean_commit
 from hangar.pipelines.search import configured_retriever
 from hangar.pipelines.settings import Settings
 from hangar.retrieval.retriever import Retriever
@@ -102,9 +102,14 @@ def run_seed(
     logger.info("read %s: %d questions", questions_path, len(questions))
     template = load_prompt_template(PROMPTS_DIR, config.generation.prompt)
 
+    code = code_version(Path.cwd())
+
+    # Before the run folder exists, so a refused release run leaves nothing.
+    if release:
+        require_clean_commit(code)
+
     run_folder = settings.data_dir / "runs" / run_id
     recorder = FileRunRecorder(run_folder, ANSWERS_FILE)
-    code = code_version(Path.cwd())
     run = AnsweringRun(run_id, config, recorder, code, release=release)
     logger.info("recording the answers in %s", run_folder)
 
