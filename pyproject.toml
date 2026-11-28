@@ -145,8 +145,7 @@ forbidden_modules = [
     "hangar.indexing",
     "hangar.retrieval",
     "hangar.generation",
-    # hangar.evaluation goes back here when #31 creates the package
-    # (import-linter 2.16+ rejects missing modules).
+    "hangar.evaluation",
     "hangar.files",
 ]
 
@@ -163,8 +162,7 @@ forbidden_modules = [
     "hangar.parsing",
     "hangar.chunking",
     "hangar.generation",
-    # hangar.evaluation goes back here when #31 creates the package
-    # (import-linter 2.16+ rejects missing modules).
+    "hangar.evaluation",
     "hangar.embedding.st_embedder",
     "hangar.indexing.qdrant",
 ]

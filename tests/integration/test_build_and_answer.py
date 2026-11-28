@@ -1,15 +1,18 @@
 """
 The whole build and answering path on the fixture corpus, fully offline.
 
-fetch → parse → chunk → embed → index → ask, with the local-copy downloader,
+fetch → parse → chunk → embed → index → ask, then seed run on 50 made-up
+questions, with the local-copy downloader,
 a chunker that counts words, the hash embedder, Qdrant in memory and the
 fake language model. No network, no real model, no secret.
 """
 
+import csv
 import datetime
 import json
 from collections.abc import Iterator
 from dataclasses import dataclass
+from pathlib import Path
 
 import pytest
 from qdrant_client import QdrantClient
@@ -35,6 +38,10 @@ from hangar.pipelines.fetch import run_fetch
 from hangar.pipelines.index import run_index
 from hangar.pipelines.parse import run_parse
 from hangar.pipelines.registry import build_retriever
+from hangar.pipelines.seed import run_seed
+from hangar.pipelines.settings import Settings
+from hangar.retrieval.retriever import Retriever
+from tests.builders import evidence_fields, jsonl, seed_set_fields
 from tests.fixture_corpus import ROOT, FixtureCorpus
 
 QUESTION = "When must the maintenance records be kept?"
@@ -43,15 +50,28 @@ ANSWER = "Keep them [1]. Check them [2]. Sign them [3]. File them [4]. Show them
 
 
 @dataclass(frozen=True)
-class Answered:
+class Built:
     """
-    What the whole path left behind: its configuration, its chunks and
-    parsed files, the screen text, and the recorded answer and run.
+    The fixture corpus after the build: its settings, configuration, chunks
+    and parsed files, and a retriever over its collection.
     """
 
+    corpus: FixtureCorpus
+    settings: Settings
     config: PipelineConfig
     chunks: dict[str, Chunk]
     parsed: dict[str, ParsedFile]
+    retriever: Retriever
+
+
+@dataclass(frozen=True)
+class Answered:
+    """
+    What the whole path left behind: the build, the screen text, and the
+    recorded answer and run.
+    """
+
+    built: Built
     screen: str
     answer_line: str
     answer: AnswerRecord
@@ -59,13 +79,14 @@ class Answered:
 
 
 @pytest.fixture
-def answered(
+def built(
     fixture_corpus: FixtureCorpus, monkeypatch: pytest.MonkeyPatch
-) -> Iterator[Answered]:
+) -> Iterator[Built]:
     """
-    Build the fixture corpus, then ask one question and record the answer.
+    Run fetch, parse, chunk, embed and index on the fixture corpus.
     """
-    # From the repository root, ask finds prompts/ and the git commit.
+    # From the repository root, ask and seed run find prompts/ and the git
+    # commit.
     monkeypatch.chdir(ROOT)
     settings, config = fixture_corpus.settings(), fixture_corpus.config()
     results = fixture_corpus.folder / "results"
@@ -84,36 +105,81 @@ def answered(
     run_embed(settings, config, embedder)
     run_index(settings, config, results, index)
 
-    run_id = new_run_id(config_hash(config), datetime.datetime.now(datetime.UTC))
-    screen = run_ask(
-        settings,
-        config,
-        QUESTION,
-        run_id,
-        record=True,
-        retriever=build_retriever(config.retrieval, embedder, index),
-        llm=FakeLlmClient(ANSWER),
-    )
-
     data = fixture_corpus.data_dir
     chunks_file = data / "chunks" / "c1" / "fixed512" / "chunks.jsonl"
     parsed_dir = data / "parsed" / "c1"
-    run_dir = data / "runs" / run_id
-    (answer_line,) = (run_dir / "answers.jsonl").read_text().splitlines()
 
-    yield Answered(
+    yield Built(
+        corpus=fixture_corpus,
+        settings=settings,
         config=config,
         chunks={chunk.id: chunk for chunk in read_chunks(chunks_file)},
         parsed={
             path.stem: ParsedFile.model_validate_json(path.read_text())
             for path in parsed_dir.glob("*.json")
         },
+        retriever=build_retriever(config.retrieval, embedder, index),
+    )
+    client.close()
+
+
+@pytest.fixture
+def answered(built: Built) -> Answered:
+    """
+    Ask one question on the built corpus and record the answer.
+    """
+    config = built.config
+    run_id = new_run_id(config_hash(config), datetime.datetime.now(datetime.UTC))
+    screen = run_ask(
+        built.settings,
+        config,
+        QUESTION,
+        run_id,
+        record=True,
+        retriever=built.retriever,
+        llm=FakeLlmClient(ANSWER),
+    )
+
+    run_dir = built.corpus.data_dir / "runs" / run_id
+    (answer_line,) = (run_dir / "answers.jsonl").read_text().splitlines()
+
+    return Answered(
+        built=built,
         screen=screen,
         answer_line=answer_line,
         answer=AnswerRecord.model_validate_json(answer_line),
         run=RunRecord.model_validate_json((run_dir / "run.json").read_text()),
     )
-    client.close()
+
+
+@pytest.fixture
+def seeded(built: Built) -> Path:
+    """
+    Answer a made-up seed set on the built corpus, and return the folder of
+    its published results.
+
+    q-0001's grade-2 quote is the first words of the chunk retrieved first
+    for it, so its retrieval proposal is a hit.
+    """
+    questions = seed_set_fields()
+    (top, *_) = built.retriever.retrieve(questions[0]["question"])
+    quote = " ".join(top.chunk.text.split()[:8])
+    questions[0]["evidence"] = [evidence_fields(quote=quote)]
+    questions_path = built.corpus.folder / "questions.jsonl"
+    questions_path.write_text(jsonl(*questions))
+    results = built.corpus.folder / "results"
+
+    run_seed(
+        built.settings,
+        built.config,
+        new_run_id(config_hash(built.config), datetime.datetime.now(datetime.UTC)),
+        questions_path=questions_path,
+        results_dir=results,
+        retriever=built.retriever,
+        llm=FakeLlmClient(ANSWER),
+    )
+
+    return results / "v0"
 
 
 def overlapping_passages(parsed: ParsedFile, start: int, end: int) -> list[str]:
@@ -144,13 +210,13 @@ def strings(value: object) -> Iterator[str]:
 def test_every_document_is_built_and_the_answer_uses_the_index(
     answered: Answered,
 ) -> None:
-    documents = {chunk.document_id for chunk in answered.chunks.values()}
+    documents = {chunk.document_id for chunk in answered.built.chunks.values()}
     retrieved = [ref.chunk_id for ref in answered.answer.scored_chunks]
 
-    assert sorted(answered.parsed) == sorted(documents)
+    assert sorted(answered.built.parsed) == sorted(documents)
     assert sorted(documents) == ["example-ac", "example-handbook", "example-regulation"]
-    assert len(retrieved) == answered.config.retrieval.top_k
-    assert set(retrieved) <= set(answered.chunks)
+    assert len(retrieved) == answered.built.config.retrieval.top_k
+    assert set(retrieved) <= set(answered.built.chunks)
 
 
 def test_each_citation_maps_to_the_pages_or_sections_of_its_chunk(
@@ -165,8 +231,8 @@ def test_each_citation_maps_to_the_pages_or_sections_of_its_chunk(
         assert citation.valid
         assert citation.chunk_id == source.chunk_id
 
-        chunk = answered.chunks[source.chunk_id]
-        parsed = answered.parsed[chunk.document_id]
+        chunk = answered.built.chunks[source.chunk_id]
+        parsed = answered.built.parsed[chunk.document_id]
         assert citation.document_id == chunk.document_id
         assert parsed.document.text[chunk.start : chunk.end] == chunk.text
         assert [p.id for p in citation.passages] == overlapping_passages(
@@ -188,7 +254,7 @@ def test_the_screen_shows_pages_and_sections_and_ends_with_the_notice(
 def test_the_recorded_answer_holds_no_chunk_text(answered: Answered) -> None:
     recorded = "\n".join(strings(json.loads(answered.answer_line)))
 
-    for chunk in answered.chunks.values():
+    for chunk in answered.built.chunks.values():
         # Every 100-character stretch, starting every 50 characters.
         for start in range(0, max(len(chunk.text) - 100, 0) + 1, 50):
             assert chunk.text[start : start + 100] not in recorded
@@ -198,8 +264,39 @@ def test_the_run_record_carries_the_provenance(answered: Answered) -> None:
     run = answered.run
 
     assert run.run_id == answered.answer.run_id
-    assert run.config_hash == config_hash(answered.config)
+    assert run.config_hash == config_hash(answered.built.config)
     assert run.code is not None
     assert len(run.code.commit) == 40
     assert isinstance(run.code.dirty, bool)
     assert run.totals.answers == 1
+
+
+def test_the_seed_run_answers_every_question_and_proposes_retrieval(
+    seeded: Path,
+) -> None:
+    lines = (seeded / "seed-run.jsonl").read_text().splitlines()
+    answers = [AnswerRecord.model_validate_json(line) for line in lines]
+    run = RunRecord.model_validate_json((seeded / "run.json").read_text())
+
+    with (seeded / "scoring.csv").open(newline="") as sheet:
+        rows = list(csv.DictReader(sheet))
+
+    assert len(answers) == run.totals.answers == len(rows) == 50
+    assert rows[0]["retrieval"] == "hit"
+    assert {row["retrieval"] for row in rows[:45]} <= {"hit", "partial", "miss"}
+    assert {row["retrieval"] for row in rows[45:]} == {""}
+
+
+def test_the_seed_run_results_hold_no_chunk_text(built: Built, seeded: Path) -> None:
+    committed = "\n".join(
+        [
+            *strings([json.loads(line) for line in (seeded / "seed-run.jsonl").open()]),
+            *strings(json.loads((seeded / "run.json").read_text())),
+            (seeded / "scoring.csv").read_text(),
+        ]
+    )
+
+    for chunk in built.chunks.values():
+        # Every 100-character stretch, starting every 50 characters.
+        for start in range(0, max(len(chunk.text) - 100, 0) + 1, 50):
+            assert chunk.text[start : start + 100] not in committed

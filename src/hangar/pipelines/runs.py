@@ -58,7 +58,7 @@ class AnsweringRun:
                 changed or untracked files, or is not a git checkout.
         """
         if release:
-            _require_clean_commit(code)
+            require_clean_commit(code)
 
         self._run_id = run_id
         self._config = config
@@ -107,7 +107,21 @@ class AnsweringRun:
         return record
 
 
-def _require_clean_commit(code: CodeVersion | None) -> None:
+def require_clean_commit(code: CodeVersion | None) -> None:
+    """
+    Refuse a release run whose code is not a clean commit.
+
+    ``AnsweringRun`` checks this itself. A command calls it first when it
+    must check before creating anything, such as the run's folder.
+
+    Args:
+        code: The git commit and dirty flag of the checkout, or None
+            outside a git checkout.
+
+    Raises:
+        ReleaseError: If the checkout has changed or untracked files, or is
+            not a git checkout.
+    """
     if code is None:
         raise ReleaseError(
             "a release run needs a known commit, but this is not a git checkout"

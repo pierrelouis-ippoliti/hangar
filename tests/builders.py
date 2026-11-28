@@ -6,6 +6,7 @@ cares about.
 """
 
 import datetime
+import json
 from typing import Any
 
 from hangar.core.chunks import Chunk, PassageRef, chunk_id
@@ -252,3 +253,90 @@ def run_record(**changes: Any) -> RunRecord:
     fields.update(changes)
 
     return RunRecord.model_validate(fields)
+
+
+# Seed question records, as the plain fields of a JSON line. Every one is
+# made up: the seed questions are written by hand.
+
+
+def evidence_fields(**changes: Any) -> dict[str, Any]:
+    """
+    The fields of a grade-2 evidence item, with the given fields changed.
+    """
+    item: dict[str, Any] = {
+        "document_id": "example-handbook",
+        "location": "p2",
+        "quote": "An example sentence.",
+        "grade": 2,
+    }
+    item.update(changes)
+
+    return item
+
+
+def question_fields(**changes: Any) -> dict[str, Any]:
+    """
+    The fields of a valid lookup question, with the given fields changed.
+
+    Args:
+        **changes: Field values that replace the defaults, such as
+            ``id="q-0002"`` or ``evidence=[]``.
+
+    Returns:
+        The fields, ready to write as a line of a questions file.
+    """
+    fields: dict[str, Any] = {
+        "id": "q-0001",
+        "question": "Example question?",
+        "type": "lookup",
+        "authority": "FAA",
+        "expected": "answer",
+        "evidence": [evidence_fields()],
+        "reference_answer": ["Example key fact."],
+        "origin": "human",
+        "author": "Example Author",
+        "created": "2026-11-27",
+        "notes": "",
+    }
+    fields.update(changes)
+
+    return fields
+
+
+def jsonl(*records: dict[str, Any]) -> str:
+    """
+    The text of a JSON lines file holding the given records.
+    """
+    return "\n".join(json.dumps(r) for r in records) + "\n"
+
+
+def seed_set_fields() -> list[dict[str, Any]]:
+    """
+    The fields of a complete seed set: 50 questions in the target mix.
+
+    Returns:
+        The records ``q-0001`` to ``q-0050``. The five unanswerable ones,
+        at the end, expect ``abstain`` and have no evidence.
+    """
+    kinds = (
+        [("lookup", "FAA")] * 8
+        + [("table", "FAA")] * 8
+        + [("procedure", "FAA")] * 7
+        + [("explanation", "FAA")] * 5
+        + [("regulatory", "TC")] * 8
+        + [("identifier", "TC")] * 5
+        + [("multi-part", "FAA")] * 2
+        + [("multi-part", "TC")] * 2
+        + [("unanswerable", "none")] * 5
+    )
+    records = []
+
+    for n, (kind, authority) in enumerate(kinds, start=1):
+        changes: dict[str, Any] = {"type": kind, "authority": authority}
+
+        if kind == "unanswerable":
+            changes.update(expected="abstain", evidence=[])
+
+        records.append(question_fields(id=f"q-{n:04d}", **changes))
+
+    return records

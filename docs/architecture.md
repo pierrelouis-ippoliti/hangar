@@ -369,7 +369,7 @@ Only a number in square brackets counts as a marker, as the v0 prompt asks: `[1]
 4. It parses the citations, and logs a warning that names any invalid marker.
 5. It builds the answer record: a reference to each chunk (never its text), the prompt version, the completion, the citations, the retrieval and generation times, and the cost, priced with `generation.model`.
 
-It lives in `pipelines` because it combines two stages, retrieval and generation, which may not import each other. `hangar seed run` will answer every seed question with it.
+It lives in `pipelines` because it combines two stages, retrieval and generation, which may not import each other. `hangar seed run` answers every seed question with it.
 
 **How an answer is shown** (`generation.presentation`). `format_answer` writes the answer for the screen:
 
@@ -405,7 +405,7 @@ The attribution follows each source's terms in [`NOTICE.md`](../NOTICE.md), as [
 
 ### Evaluate
 
-The seed set is 50 questions written by hand in `eval/seed/questions.jsonl`, one JSON record per line, committed before Hangar answers any of them (#30). The rest of this section arrives with #31 to #33.
+The seed set is 50 questions written by hand in `eval/seed/questions.jsonl`, one JSON record per line, committed before Hangar answers any of them (#30). Scoring by hand (#32) and the summary (#33) arrive later.
 
 **The question record** (`core.questions.QuestionRecord`) holds the fields of #30: `id` (`q-0001` to `q-0050`), `question`, `type`, `authority` (`FAA`, `TC`, `both`, or `none` for an unanswerable question), `expected` (`answer`, `abstain`, or `ask_authority` to ask which authority applies), `evidence`, `reference_answer` (a list of key facts), `origin` (`human`), `author`, `created` (a date such as `2026-11-27`) and `notes`. Each evidence item holds:
 
@@ -425,3 +425,31 @@ Only an unanswerable question expects `abstain`, and only it may have authority 
 Both tests read a draft kept elsewhere when `SEED_QUESTIONS` names it: `SEED_QUESTIONS=~/draft.jsonl uv run pytest tests/unit/test_seed_questions.py`.
 
 **The whitespace rule.** Parsing keeps the documents' line breaks, and a quote sits on one line of JSON. So when a quote is matched, every run of spaces, tabs and line breaks counts as one space, in the quote and in the passage, and spaces at the ends of the quote are ignored. Nothing else may differ: case, punctuation, hyphens and every other character must be those of the parsed text. Transport Canada text is never changed beyond this.
+
+**The seed run** (`hangar seed run`, `pipelines.seed`). It answers every seed question and writes an empty scoring sheet:
+
+1. It checks the quick things first: the API key, the manifest, the seed questions and the prompt file. The questions go through `evaluation.seed.load_seed_questions`, which applies every check of `check_questions`, the mix included, so a set still being written is refused. The error lists each problem with its question ID, line and field, such as `q-0003 (line 3): evidence[0].grade: ...`.
+2. It answers each question, in file order, through the answer pipeline. The answer records go to `<data folder>/runs/<run ID>/seed-run.jsonl` as they are made, then the run record to `run.json`, like those of `hangar ask --record`. The recorder refuses a folder that already exists, so a run never writes into the folder of another.
+3. It writes the scoring sheet, `scoring.csv`, into the same folder.
+4. Once every question is answered, it copies the three files to `results/<run name>/`, `results/v0/` for v0, where they replace the previous seed run's files. A run that stops halfway keeps its answers in its run folder and publishes nothing. Git keeps the earlier files.
+
+**Hand scores are never replaced.** Before copying anything, the seed run compares the published `scoring.csv` with its own sheet. If any row has a filled `correctness`, `citations`, `behaviour`, `cause` or `notes` cell, or a `retrieval` cell that differs from this run's proposal, the run stops with an error that names the file and the questions, and says to commit or move it before rerunning. None of the three files is copied, so the published files always come from one run; this run's files stay in its run folder.
+
+`--release` makes it a release run: it refuses a checkout with changed or untracked files, or one that isn't a git checkout, so `run.json` names the exact commit that ran. It checks this before creating the run folder, so a refused run leaves nothing behind. The DVC stage `seed-run` always passes it. When `dvc repro` changes `dvc.lock` in an earlier stage, the seed run stops; commit `dvc.lock` and run `dvc repro` again. The stage's two outputs are marked `persist`, because DVC would otherwise delete them before the run, and the deletion alone makes the checkout dirty. Without `--release`, a trial run may start from a dirty checkout, and `run.json` says so: `release` is false and `code.dirty` true.
+
+**The scoring sheet** (`evaluation.scoring`) has one row per question, in file order, and these columns:
+
+| Column | Filled by | Values |
+| --- | --- | --- |
+| `question_id` | the seed run | `q-0001` to `q-0050` |
+| `question` | the seed run | the question's text |
+| `retrieval` | a proposal, confirmed by hand | `hit`, `partial` or `miss` |
+| `correctness` | hand | `0`, `1` or `2` |
+| `citations` | hand | `correct`, `partial`, `wrong` or `none` |
+| `behaviour` | hand | `right` or `wrong` |
+| `cause` | hand | a failure code of #32, such as `R1`, or `OK` |
+| `notes` | hand | free text, such as why a row is an example for the post |
+
+The retrieval proposal searches each evidence quote in the text of each of the top 5 chunks, with the whitespace rule above: `hit` when a chunk holds a grade-2 quote, `partial` when chunks hold only grade-1 quotes, `miss` otherwise. A question without evidence gets an empty cell, for the scorer to fill. A quote is searched in one chunk at a time, so a quote cut across two chunks shows as a miss; the scorer then records cause `C1`. Answer records keep no chunk text, so the seed run wraps the retriever in `TextKeepingRetriever`, which keeps the text of each question's chunks in memory for the proposal and writes it nowhere.
+
+The scoring sheet is not a DVC output. DVC would see the hand scores as a changed output and rerun the 50 questions, so it doesn't track the file. A new seed run replaces it with an empty sheet only while it holds no hand scores; once it does, commit or move it first.

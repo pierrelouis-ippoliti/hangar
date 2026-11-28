@@ -38,7 +38,7 @@ def build_parser() -> argparse.ArgumentParser:
         A parser with `--version` and one subcommand per pipeline stage.
         Every subcommand takes `--config`; `search` and `ask` also take a
         question, and `ask` takes `--record`. `passage` takes a document ID
-        and an optional location.
+        and an optional location. `seed run` takes `--release`.
     """
     parser = argparse.ArgumentParser(
         prog="hangar",
@@ -76,7 +76,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     for name, summary in SEED_COMMANDS.items():
-        _add_command(seed_commands, name, summary)
+        command = _add_command(seed_commands, name, summary)
+
+        if name == "run":
+            command.add_argument(
+                "--release",
+                action="store_true",
+                help="refuse to run unless the checkout is a clean commit",
+            )
 
     return parser
 
@@ -104,6 +111,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         args.config,
         getattr(args, "question", None),
         record=getattr(args, "record", False),
+        release=getattr(args, "release", False),
         document=getattr(args, "document", None),
         location=getattr(args, "location", None),
     )
