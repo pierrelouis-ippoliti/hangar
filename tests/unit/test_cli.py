@@ -10,6 +10,7 @@ import yaml
 
 from hangar.cli import main
 from hangar.core.config import config_hash
+from hangar.pipelines.commands import run_command
 from hangar.pipelines.config import load_pipeline_config
 from tests.fixture_corpus import FixtureCorpus
 
@@ -79,6 +80,18 @@ def test_seed_summarize_without_a_seed_run_names_the_missing_sheet(
     assert {r["stage"] for r in records} == {"seed summarize"}
     assert records[-1]["message"] == (
         "results/v0/scoring.csv is missing; run hangar seed run first"
+    )
+
+
+def test_a_command_with_invalid_arguments_is_refused_by_name(
+    workspace: Path,
+) -> None:
+    # argparse always gives passage a document; run_command is called
+    # directly to leave it out.
+    assert run_command("passage", V0_CONFIG, document=None) == 1
+
+    assert log_records(workspace)[-1]["message"] == (
+        "hangar passage: the command or its arguments are invalid; see hangar --help"
     )
 
 

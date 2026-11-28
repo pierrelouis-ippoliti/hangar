@@ -189,7 +189,12 @@ def _run(
 
         return 0
 
-    logger.error("hangar %s is not built yet", command)
+    # argparse checks the command line first, so only a direct call with an
+    # unknown command or a missing argument ends here.
+    logger.error(
+        "hangar %s: the command or its arguments are invalid; see hangar --help",
+        command,
+    )
 
     return 1
 
