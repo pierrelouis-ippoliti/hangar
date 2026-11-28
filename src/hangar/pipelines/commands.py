@@ -34,7 +34,7 @@ from hangar.pipelines.passage import (
     load_parsed_document,
 )
 from hangar.pipelines.search import format_results, run_search
-from hangar.pipelines.seed import run_seed
+from hangar.pipelines.seed import run_seed, summarize_seed
 from hangar.pipelines.settings import Settings, load_settings
 
 logger = logging.getLogger(__name__)
@@ -176,6 +176,11 @@ def _run(
 
     if command == "seed run":
         run_seed(settings, config, run_id, release=release)
+
+        return 0
+
+    if command == "seed summarize":
+        summarize_seed(config)
 
         return 0
 

@@ -7,9 +7,16 @@ import pytest
 from hangar.core.errors import ConfigError
 from hangar.core.records import AnswerRecord, RunRecord
 from hangar.evaluation.seed import SeedQuestionsError
+from hangar.evaluation.summary import IncompleteScoresError, SeedSummary
+from hangar.files import file_sha256
 from hangar.generation.llm import FakeLlmClient
 from hangar.pipelines.runs import ReleaseError
-from hangar.pipelines.seed import ScoresWouldBeLostError, run_seed
+from hangar.pipelines.seed import (
+    ScoresWouldBeLostError,
+    SeedResultsMissingError,
+    run_seed,
+    summarize_seed,
+)
 from hangar.retrieval.retriever import FixedRetriever
 from tests.builders import RUN_ID, chunk, jsonl, seed_set_fields
 from tests.fixture_corpus import ROOT, FixtureCorpus
@@ -183,3 +190,76 @@ def test_a_missing_api_key_stops_the_run_before_anything_is_read(
             results_dir=workspace / "results",
             retriever=RETRIEVER,
         )
+
+
+def score_every_row(results: Path) -> None:
+    rows = read_sheet(results)
+
+    for row in rows:
+        row.update(correctness="2", citations="correct", behaviour="right", cause="OK")
+
+    write_sheet(results, rows)
+
+
+def summarize(fixture_corpus: FixtureCorpus) -> None:
+    summarize_seed(
+        fixture_corpus.config(),
+        questions_path=fixture_corpus.folder / "questions.jsonl",
+        results_dir=fixture_corpus.folder / "results",
+    )
+
+
+def test_the_summary_of_a_scored_sheet_goes_next_to_it(
+    fixture_corpus: FixtureCorpus, workspace: Path
+) -> None:
+    results = seed(fixture_corpus)
+    score_every_row(results)
+
+    summarize(fixture_corpus)
+
+    summary = SeedSummary.model_validate_json((results / "summary.json").read_text())
+    assert summary.scores.questions == 50
+    # The last five questions are unanswerable and have no evidence.
+    assert summary.scores.retrieval == {
+        "hit": 45,
+        "partial": 0,
+        "miss": 0,
+        "no_evidence": 5,
+    }
+    assert summary.scores.causes["OK"] == 50
+    assert summary.scoring_sha256 == file_sha256(results / "scoring.csv")
+    assert summary.answers_sha256 == file_sha256(results / "seed-run.jsonl")
+    assert summary.questions_sha256 == file_sha256(workspace / "questions.jsonl")
+
+
+def test_summarizing_the_same_files_again_writes_the_same_summary(
+    fixture_corpus: FixtureCorpus, workspace: Path
+) -> None:
+    results = seed(fixture_corpus)
+    score_every_row(results)
+
+    summarize(fixture_corpus)
+    first = (results / "summary.json").read_bytes()
+    summarize(fixture_corpus)
+
+    assert (results / "summary.json").read_bytes() == first
+
+
+def test_an_unscored_sheet_is_refused_and_no_summary_is_written(
+    fixture_corpus: FixtureCorpus, workspace: Path
+) -> None:
+    results = seed(fixture_corpus)
+
+    with pytest.raises(IncompleteScoresError, match="q-0001: correctness is empty"):
+        summarize(fixture_corpus)
+
+    assert not (results / "summary.json").exists()
+
+
+def test_a_summary_without_seed_results_names_the_missing_file(
+    fixture_corpus: FixtureCorpus, workspace: Path
+) -> None:
+    sheet = workspace / "results" / "v0" / "scoring.csv"
+
+    with pytest.raises(SeedResultsMissingError, match=f"{sheet} is missing"):
+        summarize(fixture_corpus)
