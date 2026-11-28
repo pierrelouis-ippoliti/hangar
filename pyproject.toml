@@ -40,6 +40,13 @@ pipeline = [
 requires = ["uv_build>=0.13.9,<0.14"]
 build-backend = "uv_build"
 
+# uv.lock uses lock format revision 5, which uv 0.12.22 introduced. An
+# older uv would rewrite it in the old format, so it is refused here. The
+# floor isn't an exact pin because Dependabot updates the lock with its own
+# bundled uv and fails on a mismatch. CI and the README pin uv 0.13.8.
+[tool.uv]
+required-version = ">=0.12.22"
+
 [tool.ruff]
 target-version = "py312"
 

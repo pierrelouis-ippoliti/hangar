@@ -9,6 +9,7 @@ Each Hangar version has one section, with one subsection per tag. A milestone en
 Added:
 
 - The tools for writing the seed questions: the question record model, pulled forward from #31; a check of `eval/seed/questions.jsonl` that lists every problem by question, the mix counts included; a corpus test that finds each evidence quote word for word in its passage; and `hangar passage`, which prints the parsed text of a page or section to copy quotes from (#89).
+- One uv version for everyone: CI pins uv 0.13.8, and `pyproject.toml` refuses uv older than 0.12.22, so no local uv rewrites `uv.lock` in an older format than Dependabot's. The README names the version and how to install it (#91).
 
 ### 0.0.0a4 · M4 Answering (2026-11-26)
 
