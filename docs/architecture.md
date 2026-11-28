@@ -405,7 +405,7 @@ The attribution follows each source's terms in [`NOTICE.md`](../NOTICE.md), as [
 
 ### Evaluate
 
-The seed set is 50 questions written by hand in `eval/seed/questions.jsonl`, one JSON record per line, committed before Hangar answers any of them (#30). Scoring by hand (#32) and the summary (#33) arrive later.
+The seed set is 50 questions written by hand in `eval/seed/questions.jsonl`, one JSON record per line, committed before Hangar answers any of them (#30). The seed run answers them and writes a scoring sheet, which is scored by hand (#32), and `hangar seed summarize` counts the scores.
 
 **The question record** (`core.questions.QuestionRecord`) holds the fields of #30: `id` (`q-0001` to `q-0050`), `question`, `type`, `authority` (`FAA`, `TC`, `both`, or `none` for an unanswerable question), `expected` (`answer`, `abstain`, or `ask_authority` to ask which authority applies), `evidence`, `reference_answer` (a list of key facts), `origin` (`human`), `author`, `created` (a date such as `2026-11-27`) and `notes`. Each evidence item holds:
 
@@ -443,13 +443,21 @@ Both tests read a draft kept elsewhere when `SEED_QUESTIONS` names it: `SEED_QUE
 | --- | --- | --- |
 | `question_id` | the seed run | `q-0001` to `q-0050` |
 | `question` | the seed run | the question's text |
-| `retrieval` | a proposal, confirmed by hand | `hit`, `partial` or `miss` |
+| `retrieval` | a proposal, confirmed by hand | `hit`, `partial` or `miss`; empty for a question without evidence |
 | `correctness` | hand | `0`, `1` or `2` |
 | `citations` | hand | `correct`, `partial`, `wrong` or `none` |
 | `behaviour` | hand | `right` or `wrong` |
 | `cause` | hand | a failure code of #32, such as `R1`, or `OK` |
 | `notes` | hand | free text, such as why a row is an example for the post |
 
-The retrieval proposal searches each evidence quote in the text of each of the top 5 chunks, with the whitespace rule above: `hit` when a chunk holds a grade-2 quote, `partial` when chunks hold only grade-1 quotes, `miss` otherwise. A question without evidence gets an empty cell, for the scorer to fill. A quote is searched in one chunk at a time, so a quote cut across two chunks shows as a miss; the scorer then records cause `C1`. Answer records keep no chunk text, so the seed run wraps the retriever in `TextKeepingRetriever`, which keeps the text of each question's chunks in memory for the proposal and writes it nowhere.
+The retrieval proposal searches each evidence quote in the text of each of the top 5 chunks, with the whitespace rule above: `hit` when a chunk holds a grade-2 quote, `partial` when chunks hold only grade-1 quotes, `miss` otherwise. A question without evidence gets an empty cell, which stays empty: hit, partial and miss all measure evidence. A quote is searched in one chunk at a time, so a quote cut across two chunks shows as a miss; the scorer then records cause `C1`. Answer records keep no chunk text, so the seed run wraps the retriever in `TextKeepingRetriever`, which keeps the text of each question's chunks in memory for the proposal and writes it nowhere.
 
 The scoring sheet is not a DVC output. DVC would see the hand scores as a changed output and rerun the 50 questions, so it doesn't track the file. A new seed run replaces it with an empty sheet only while it holds no hand scores; once it does, commit or move it first.
+
+**The summary** (`hangar seed summarize`, `evaluation.summary`). Once the sheet is scored, it reads `results/v0/scoring.csv` and `seed-run.jsonl` and writes `results/v0/summary.json`, which is committed with them:
+
+- `scores.retrieval`, `correctness`, `citations`, `behaviour` and `causes`: the number of rows with each value of the rubric, every value listed, zeros included, so later versions compare key by key. A question without evidence counts as `no_evidence` in `retrieval`, never as a hit, partial or miss, so the three add up to the questions with evidence.
+- `scores.answers_without_valid_citation`: the count and the question IDs of the answers whose record holds no valid citation, abstentions included. This comes from the answer records, not from the `citations` column.
+- `config_hash`, and the SHA-256 of the seed questions, the answers and the sheet. There is no time, run ID or commit, so the same files always give the same summary; the run ID is in `run.json`. The summary holds counts and question IDs only, no document text (ADR-0003).
+
+It refuses a sheet that isn't complete and writes nothing then. The error names the file and lists every problem by question: a seed question with no row or with more than one, a row that isn't a seed question, a missing column, an empty cell or a value off the rubric, such as `q-0003: cause is empty` or `q-0001: correctness '3' is not one of 0, 1, 2`. Only `notes` may stay empty, and the `retrieval` cell of a question without evidence must. Spaces around a value are ignored; case is not. The summary is not a DVC stage, since the sheet it reads is scored by hand and is not a DVC output either.
