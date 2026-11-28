@@ -75,9 +75,20 @@ def test_every_cause_is_counted_even_when_no_row_has_it() -> None:
 def test_answers_without_a_valid_citation_are_counted_and_named() -> None:
     scores = summarize_scores(FIXTURES / "scoring.csv", questions(), answers())
 
+    # q-0004 cites nothing too, but it expects an abstention, which has
+    # nothing to cite.
     gap = scores.answers_without_valid_citation
-    assert gap.count == 2
-    assert gap.question_ids == ("q-0003", "q-0004")
+    assert gap.count == 1
+    assert gap.question_ids == ("q-0003",)
+
+
+def test_a_question_that_should_ask_for_the_authority_is_not_in_the_gap() -> None:
+    records = questions()
+    records[2] = records[2].model_copy(update={"expected": "ask_authority"})
+
+    scores = summarize_scores(FIXTURES / "scoring.csv", records, answers())
+
+    assert scores.answers_without_valid_citation.count == 0
 
 
 def test_spaces_around_a_score_are_ignored(tmp_path: Path) -> None:

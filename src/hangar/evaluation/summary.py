@@ -3,7 +3,10 @@ The seed summary: the totals of a scoring sheet scored by hand.
 
 It counts the rows of each score on each rubric dimension of #32, and of
 each failure cause. It also counts the answers without a valid citation,
-from the answer records, so the gap is visible next to the scores. Every
+from the answer records, so the gap is visible next to the scores. Only
+questions that expect an answer count: an abstention, or a reply asking
+which authority applies, has nothing to cite, and the behaviour column
+already judges it. Every
 value of each scale is listed, zeros included, so summaries of later
 versions compare key by key.
 
@@ -59,10 +62,11 @@ class SummaryModel(BaseModel):
 
 class CitationGap(SummaryModel):
     """
-    The answers that hold no valid citation.
+    The answers that should cite a source but hold no valid citation.
 
     Attributes:
-        count: How many answers hold no valid citation.
+        count: How many answers to questions that expect an answer hold
+            no valid citation.
         question_ids: Their question IDs, in the order of the answers.
     """
 
@@ -82,8 +86,9 @@ class ScoreCounts(SummaryModel):
         citations: The rows per citations score.
         behaviour: The rows per behaviour score.
         causes: The rows per failure cause, ``OK`` included.
-        answers_without_valid_citation: The answers that hold no valid
-            citation, as the answer records show them.
+        answers_without_valid_citation: The answers to questions that
+            expect an answer that hold no valid citation, as the answer
+            records show them.
     """
 
     questions: NonNegativeInt
@@ -160,7 +165,7 @@ def summarize_scores(
     if problems:
         _refuse(sheet, problems)
 
-    return _count(rows, answers)
+    return _count(rows, _citation_gap(questions, answers))
 
 
 def _stripped(row: dict[str | None, str | None]) -> dict[str, str]:
@@ -228,15 +233,22 @@ def _cell_problems(row: dict[str, str], has_evidence: bool) -> list[str]:
     return problems
 
 
-def _count(
-    rows: Sequence[dict[str, str]], answers: Sequence[AnswerRecord]
-) -> ScoreCounts:
-    retrieval = Counter(row["retrieval"] or NO_EVIDENCE for row in rows)
+def _citation_gap(
+    questions: Sequence[QuestionRecord], answers: Sequence[AnswerRecord]
+) -> CitationGap:
+    expect_answer = {q.id for q in questions if q.expected == "answer"}
     without_citation = tuple(
         str(answer.question_id)
         for answer in answers
-        if not any(citation.valid for citation in answer.citations)
+        if answer.question_id in expect_answer
+        and not any(citation.valid for citation in answer.citations)
     )
+
+    return CitationGap(count=len(without_citation), question_ids=without_citation)
+
+
+def _count(rows: Sequence[dict[str, str]], citation_gap: CitationGap) -> ScoreCounts:
+    retrieval = Counter(row["retrieval"] or NO_EVIDENCE for row in rows)
 
     return ScoreCounts(
         questions=len(rows),
@@ -247,9 +259,7 @@ def _count(
         citations=_counts(rows, "citations"),
         behaviour=_counts(rows, "behaviour"),
         causes=_counts(rows, "cause"),
-        answers_without_valid_citation=CitationGap(
-            count=len(without_citation), question_ids=without_citation
-        ),
+        answers_without_valid_citation=citation_gap,
     )
 
 
