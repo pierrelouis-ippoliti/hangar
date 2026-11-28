@@ -26,6 +26,9 @@ SCORING_COLUMNS = (
     "notes",
 )
 
+# The columns only the scorer fills in.
+HAND_COLUMNS = ("correctness", "citations", "behaviour", "cause", "notes")
+
 RetrievalScore = Literal["hit", "partial", "miss"]
 
 
@@ -97,3 +100,34 @@ def scoring_sheet(
         )
 
     return sheet.getvalue()
+
+
+def hand_scored_rows(sheet: str, proposed: str) -> list[str]:
+    """
+    Find the rows of a scoring sheet that hold scores given by hand.
+
+    A row is scored by hand when one of its hand columns holds more than
+    spaces, or when its retrieval cell differs from the proposal, which
+    means the scorer corrected it.
+
+    Args:
+        sheet: The CSV text of the sheet to check, such as the committed
+            ``scoring.csv``.
+        proposed: The CSV text of the sheet as a seed run writes it, with
+            only the retrieval proposals filled.
+
+    Returns:
+        The question IDs of the rows scored by hand, in sheet order.
+    """
+    proposals = {row["question_id"]: row["retrieval"] for row in _rows(proposed)}
+
+    return [
+        row["question_id"]
+        for row in _rows(sheet)
+        if any((row.get(column) or "").strip() for column in HAND_COLUMNS)
+        or (row.get("retrieval") or "") != proposals.get(row["question_id"], "")
+    ]
+
+
+def _rows(sheet: str) -> list[dict[str, str]]:
+    return list(csv.DictReader(io.StringIO(sheet)))

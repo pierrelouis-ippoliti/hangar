@@ -16,9 +16,10 @@ import shutil
 from pathlib import Path
 
 from hangar.core.config import PipelineConfig
+from hangar.core.errors import HangarError
 from hangar.core.retrieval import ScoredChunk
 from hangar.corpus.manifest import load_snapshot
-from hangar.evaluation.scoring import scoring_sheet
+from hangar.evaluation.scoring import hand_scored_rows, scoring_sheet
 from hangar.evaluation.seed import load_seed_questions
 from hangar.generation.llm import LlmClient
 from hangar.generation.prompt import load_prompt_template
@@ -37,6 +38,10 @@ ANSWERS_FILE = "seed-run.jsonl"
 SCORING_FILE = "scoring.csv"
 
 logger = logging.getLogger(__name__)
+
+
+class ScoresWouldBeLostError(HangarError):
+    """A published scoring sheet with hand scores, which a new run must not replace."""
 
 
 def run_seed(
@@ -81,6 +86,8 @@ def run_seed(
             a complete, valid seed set.
         PromptError: If the prompt file is broken.
         RunFolderExistsError: If the run's folder already exists.
+        ScoresWouldBeLostError: If the published scoring sheet holds hand
+            scores. Nothing is published then.
         ReleaseError: If ``release`` is true and the checkout is not a
             clean commit.
         VectorIndexError: If Qdrant or the collection can't be used.
@@ -114,7 +121,9 @@ def run_seed(
     sheet = scoring_sheet(questions, retrieved)
     (run_folder / SCORING_FILE).write_text(sheet, encoding="utf-8")
 
-    _publish(run_folder, results_dir / config.run.name)
+    results_folder = results_dir / config.run.name
+    _refuse_to_replace_hand_scores(results_folder / SCORING_FILE, sheet)
+    _publish(run_folder, results_folder)
 
 
 class TextKeepingRetriever:
@@ -154,6 +163,20 @@ class TextKeepingRetriever:
         self.texts[question] = [result.chunk.text for result in results]
 
         return results
+
+
+def _refuse_to_replace_hand_scores(published: Path, sheet: str) -> None:
+    if not published.is_file():
+        return
+
+    scored = hand_scored_rows(published.read_text(encoding="utf-8"), sheet)
+
+    if scored:
+        raise ScoresWouldBeLostError(
+            f"{published} holds hand scores for {', '.join(scored)}; commit or "
+            "move it before rerunning the seed run. Nothing was published; this "
+            "run's files are in its run folder"
+        )
 
 
 def _publish(run_folder: Path, results_folder: Path) -> None:

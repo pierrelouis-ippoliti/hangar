@@ -9,7 +9,7 @@ from hangar.core.records import AnswerRecord, RunRecord
 from hangar.evaluation.seed import SeedQuestionsError
 from hangar.generation.llm import FakeLlmClient
 from hangar.pipelines.runs import ReleaseError
-from hangar.pipelines.seed import run_seed
+from hangar.pipelines.seed import ScoresWouldBeLostError, run_seed
 from hangar.retrieval.retriever import FixedRetriever
 from tests.builders import RUN_ID, chunk, jsonl, seed_set_fields
 from tests.fixture_corpus import ROOT, FixtureCorpus
@@ -109,6 +109,35 @@ def test_a_new_run_replaces_the_published_files(
 
     assert {a.run_id for a in read_answers(results)} == {OTHER_RUN_ID}
     assert len(read_sheet(results)) == 50
+
+
+def write_sheet(folder: Path, rows: list[dict[str, str]]) -> None:
+    with (folder / "scoring.csv").open("w", newline="") as sheet:
+        writer = csv.DictWriter(sheet, fieldnames=list(rows[0]), lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+@pytest.mark.parametrize(
+    ("column", "value"), [("correctness", "2"), ("notes", "x"), ("retrieval", "miss")]
+)
+def test_a_new_run_refuses_to_replace_a_sheet_scored_by_hand(
+    fixture_corpus: FixtureCorpus, workspace: Path, column: str, value: str
+) -> None:
+    results = seed(fixture_corpus)
+    rows = read_sheet(results)
+    rows[1][column] = value
+    write_sheet(results, rows)
+    before = {name: (results / name).read_bytes() for name in SEED_FILES}
+
+    with pytest.raises(ScoresWouldBeLostError) as error:
+        seed(fixture_corpus, OTHER_RUN_ID)
+
+    message = str(error.value)
+    assert str(results / "scoring.csv") in message
+    assert "q-0002" in message
+    assert "commit or move it" in message
+    assert {name: (results / name).read_bytes() for name in SEED_FILES} == before
 
 
 def test_an_invalid_question_stops_the_run_before_any_answer(

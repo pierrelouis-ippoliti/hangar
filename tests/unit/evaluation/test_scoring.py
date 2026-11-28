@@ -2,9 +2,12 @@ import csv
 import io
 from typing import Any
 
+import pytest
+
 from hangar.core.questions import QuestionRecord
 from hangar.evaluation.scoring import (
     SCORING_COLUMNS,
+    hand_scored_rows,
     propose_retrieval,
     scoring_sheet,
 )
@@ -124,3 +127,45 @@ def test_the_sheet_uses_plain_line_breaks() -> None:
 
     assert "\r" not in sheet
     assert sheet.endswith("\n")
+
+
+def proposed_sheet() -> str:
+    questions = [graded(id="q-0001"), graded(id="q-0002")]
+
+    return scoring_sheet(questions, {"q-0001": [ANSWER], "q-0002": ["Nothing."]})
+
+
+def filled(sheet: str, question_id: str, column: str, value: str) -> str:
+    table = rows(sheet)
+    next(row for row in table if row["question_id"] == question_id)[column] = value
+    out = io.StringIO()
+    writer = csv.DictWriter(out, fieldnames=SCORING_COLUMNS, lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(table)
+
+    return out.getvalue()
+
+
+def test_a_sheet_as_the_run_wrote_it_has_no_hand_scores() -> None:
+    assert hand_scored_rows(proposed_sheet(), proposed_sheet()) == []
+
+
+@pytest.mark.parametrize(
+    "column", ["correctness", "citations", "behaviour", "cause", "notes"]
+)
+def test_a_filled_hand_column_is_a_hand_score(column: str) -> None:
+    sheet = filled(proposed_sheet(), "q-0002", column, "x")
+
+    assert hand_scored_rows(sheet, proposed_sheet()) == ["q-0002"]
+
+
+def test_a_changed_retrieval_proposal_is_a_hand_score() -> None:
+    sheet = filled(proposed_sheet(), "q-0001", "retrieval", "partial")
+
+    assert hand_scored_rows(sheet, proposed_sheet()) == ["q-0001"]
+
+
+def test_a_cell_of_only_spaces_is_not_a_hand_score() -> None:
+    sheet = filled(proposed_sheet(), "q-0001", "notes", "  ")
+
+    assert hand_scored_rows(sheet, proposed_sheet()) == []
