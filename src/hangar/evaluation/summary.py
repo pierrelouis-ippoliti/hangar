@@ -18,6 +18,7 @@ import csv
 from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
+from typing import NoReturn
 
 from pydantic import BaseModel, ConfigDict, NonNegativeInt
 
@@ -37,6 +38,11 @@ SCALES: dict[str, tuple[str, ...]] = {
     "behaviour": ("right", "wrong"),
     "cause": ("P1", "C1", "R1", "R2", "R3", "G1", "G2", "G3", "G4", "OK"),
 }
+
+
+# The columns a sheet needs. ``question`` and ``notes`` help the scorer but
+# hold no score.
+REQUIRED_COLUMNS = ("question_id", *SCALES)
 
 
 class IncompleteScoresError(HangarError):
@@ -142,7 +148,7 @@ def summarize_scores(
         rows = [_stripped(row) for row in reader]
         columns = reader.fieldnames or []
 
-    missing_columns = [column for column in SCALES if column not in columns]
+    missing_columns = [c for c in REQUIRED_COLUMNS if c not in columns]
 
     if missing_columns:
         _refuse(
@@ -166,7 +172,7 @@ def _stripped(row: dict[str | None, str | None]) -> dict[str, str]:
     }
 
 
-def _refuse(sheet: Path, problems: list[str]) -> None:
+def _refuse(sheet: Path, problems: list[str]) -> NoReturn:
     listed = "\n".join(f"  {problem}" for problem in problems)
 
     raise IncompleteScoresError(f"{sheet} is not completely scored:\n{listed}")

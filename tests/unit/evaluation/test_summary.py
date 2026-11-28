@@ -153,10 +153,11 @@ def test_missing_unknown_and_repeated_rows_are_refused(tmp_path: Path) -> None:
     assert "q-0009: not a seed question" in message
 
 
-def test_a_missing_column_is_refused(tmp_path: Path) -> None:
-    sheet = SHEET.replace(",behaviour,", ",behavior,")
+@pytest.mark.parametrize("column", ["question_id", "behaviour"])
+def test_a_missing_column_is_refused(tmp_path: Path, column: str) -> None:
+    sheet = SHEET.replace(column, "renamed", 1)
 
-    assert "the sheet has no behaviour column" in problems(sheet, tmp_path)
+    assert f"the sheet has no {column} column" in problems(sheet, tmp_path)
 
 
 def test_the_notes_column_may_stay_empty() -> None:
