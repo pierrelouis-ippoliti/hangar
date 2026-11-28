@@ -9,7 +9,7 @@ Each Hangar version has one section, with one subsection per tag. A milestone en
 Added:
 
 - The tools for writing the seed questions: the question record model, pulled forward from #31; a check of `eval/seed/questions.jsonl` that lists every problem by question, the mix counts included; a corpus test that finds each evidence quote word for word in its passage; and `hangar passage`, which prints the parsed text of a page or section to copy quotes from (#89).
-- `hangar seed run` and its DVC stage: every seed question answered through the answer pipeline, with `results/v0/seed-run.jsonl`, `run.json` and an empty scoring sheet, `results/v0/scoring.csv`, whose retrieval column proposes hit, partial or miss from a search for each evidence quote in the top 5 chunks. An invalid question record stops the run with its question ID and field, and `--release` refuses a checkout with changes (#31).
+- `hangar seed run` and its DVC stage: every seed question answered through the answer pipeline, with `results/v0/seed-run.jsonl`, `run.json` and an empty scoring sheet, `results/v0/scoring.csv`, whose retrieval column proposes hit, partial or miss from a search for each evidence quote in the top 5 chunks. An invalid question record stops the run with its question ID and field, `--release` refuses a checkout with changes, and a new run never replaces a sheet scored by hand (#31).
 
 ### 0.0.0a4 · M4 Answering (2026-11-26)
 
