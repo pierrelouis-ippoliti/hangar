@@ -1,5 +1,4 @@
 import datetime
-import json
 from typing import Any
 
 import pydantic
@@ -12,43 +11,13 @@ from hangar.core.questions import (
     quote_appears,
     read_questions,
 )
+from tests.builders import evidence_fields, jsonl, question_fields, seed_set_fields
 
 # Every record here is made up: the seed questions are written by hand.
 
 
-def evidence(**changes: Any) -> dict[str, Any]:
-    item: dict[str, Any] = {
-        "document_id": "example-handbook",
-        "location": "p2",
-        "quote": "An example sentence.",
-        "grade": 2,
-    }
-    item.update(changes)
-
-    return item
-
-
-def record(**changes: Any) -> dict[str, Any]:
-    fields: dict[str, Any] = {
-        "id": "q-0001",
-        "question": "Example question?",
-        "type": "lookup",
-        "authority": "FAA",
-        "expected": "answer",
-        "evidence": [evidence()],
-        "reference_answer": ["Example key fact."],
-        "origin": "human",
-        "author": "Example Author",
-        "created": "2026-11-27",
-        "notes": "",
-    }
-    fields.update(changes)
-
-    return fields
-
-
 def test_valid_record_gives_typed_fields() -> None:
-    question = QuestionRecord.model_validate(record())
+    question = QuestionRecord.model_validate(question_fields())
 
     assert question.id == "q-0001"
     assert question.type == "lookup"
@@ -65,7 +34,7 @@ def test_valid_record_gives_typed_fields() -> None:
 
 
 def test_notes_may_be_left_out() -> None:
-    fields = record()
+    fields = question_fields()
     del fields["notes"]
 
     assert QuestionRecord.model_validate(fields).notes == ""
@@ -80,7 +49,7 @@ def test_notes_may_be_left_out() -> None:
     ],
 )
 def test_evidence_location_gives_the_passage_id(location: str, passage_id: str) -> None:
-    item = Evidence.model_validate(evidence(location=location))
+    item = Evidence.model_validate(evidence_fields(location=location))
 
     assert item.passage_id == passage_id
 
@@ -104,7 +73,7 @@ def test_evidence_location_gives_the_passage_id(location: str, passage_id: str) 
 )
 def test_invalid_fields_are_refused(changes: dict[str, Any]) -> None:
     with pytest.raises(pydantic.ValidationError):
-        QuestionRecord.model_validate(record(**changes))
+        QuestionRecord.model_validate(question_fields(**changes))
 
 
 @pytest.mark.parametrize(
@@ -122,22 +91,28 @@ def test_invalid_fields_are_refused(changes: dict[str, Any]) -> None:
 )
 def test_invalid_evidence_is_refused(changes: dict[str, Any]) -> None:
     with pytest.raises(pydantic.ValidationError):
-        QuestionRecord.model_validate(record(evidence=[evidence(**changes)]))
+        QuestionRecord.model_validate(
+            question_fields(evidence=[evidence_fields(**changes)])
+        )
 
 
 def test_an_answerable_question_needs_evidence() -> None:
     with pytest.raises(pydantic.ValidationError, match="needs at least one evidence"):
-        QuestionRecord.model_validate(record(evidence=[]))
+        QuestionRecord.model_validate(question_fields(evidence=[]))
 
 
 def test_an_answerable_question_needs_a_grade_2_quote() -> None:
     with pytest.raises(pydantic.ValidationError, match="grade 2"):
-        QuestionRecord.model_validate(record(evidence=[evidence(grade=1)]))
+        QuestionRecord.model_validate(
+            question_fields(evidence=[evidence_fields(grade=1)])
+        )
 
 
 def test_an_unanswerable_question_may_have_no_evidence() -> None:
     question = QuestionRecord.model_validate(
-        record(type="unanswerable", authority="none", expected="abstain", evidence=[])
+        question_fields(
+            type="unanswerable", authority="none", expected="abstain", evidence=[]
+        )
     )
 
     assert question.evidence == ()
@@ -153,11 +128,11 @@ def test_an_unanswerable_question_may_have_no_evidence() -> None:
 )
 def test_type_authority_and_expected_must_agree(changes: dict[str, Any]) -> None:
     with pytest.raises(pydantic.ValidationError):
-        QuestionRecord.model_validate(record(**changes))
+        QuestionRecord.model_validate(question_fields(**changes))
 
 
 def test_records_cannot_be_changed() -> None:
-    question = QuestionRecord.model_validate(record())
+    question = QuestionRecord.model_validate(question_fields())
 
     with pytest.raises(pydantic.ValidationError):
         question.type = "table"  # type: ignore[misc]
@@ -168,37 +143,8 @@ def test_records_cannot_be_changed() -> None:
 DOCUMENT_IDS = {"example-handbook", "example-ac"}
 
 
-def jsonl(*records: dict[str, Any]) -> str:
-    return "\n".join(json.dumps(r) for r in records) + "\n"
-
-
 def numbered(count: int, **changes: Any) -> list[dict[str, Any]]:
-    return [record(id=f"q-{n:04d}", **changes) for n in range(1, count + 1)]
-
-
-def full_mix() -> list[dict[str, Any]]:
-    kinds = (
-        [("lookup", "FAA")] * 8
-        + [("table", "FAA")] * 8
-        + [("procedure", "FAA")] * 7
-        + [("explanation", "FAA")] * 5
-        + [("regulatory", "TC")] * 8
-        + [("identifier", "TC")] * 5
-        + [("multi-part", "FAA")] * 2
-        + [("multi-part", "TC")] * 2
-        + [("unanswerable", "none")] * 5
-    )
-    records = []
-
-    for n, (kind, authority) in enumerate(kinds, start=1):
-        changes: dict[str, Any] = {"type": kind, "authority": authority}
-
-        if kind == "unanswerable":
-            changes.update(expected="abstain", evidence=[])
-
-        records.append(record(id=f"q-{n:04d}", **changes))
-
-    return records
+    return [question_fields(id=f"q-{n:04d}", **changes) for n in range(1, count + 1)]
 
 
 def mix_problems(problems: list[str]) -> list[str]:
@@ -213,7 +159,7 @@ def test_read_questions_gives_the_valid_records() -> None:
 
 
 def test_read_questions_skips_blank_lines() -> None:
-    questions, problems = read_questions("\n" + jsonl(record()) + "\n\n")
+    questions, problems = read_questions("\n" + jsonl(question_fields()) + "\n\n")
 
     assert len(questions) == 1
     assert problems == []
@@ -221,9 +167,9 @@ def test_read_questions_skips_blank_lines() -> None:
 
 def test_read_questions_names_the_question_and_field_of_each_problem() -> None:
     text = jsonl(
-        record(id="q-0001", type="trivia"),
-        record(id="q-0002"),
-        record(id="q-0003", evidence=[evidence(grade=5)]),
+        question_fields(id="q-0001", type="trivia"),
+        question_fields(id="q-0002"),
+        question_fields(id="q-0003", evidence=[evidence_fields(grade=5)]),
     )
 
     questions, problems = read_questions(text)
@@ -235,7 +181,7 @@ def test_read_questions_names_the_question_and_field_of_each_problem() -> None:
 
 
 def test_read_questions_names_the_line_when_there_is_no_id() -> None:
-    fields = record()
+    fields = question_fields()
     del fields["id"]
 
     _, problems = read_questions("{not json\n" + jsonl(fields) + "[1, 2]\n")
@@ -246,7 +192,7 @@ def test_read_questions_names_the_line_when_there_is_no_id() -> None:
 
 
 def test_a_full_valid_set_has_no_problems() -> None:
-    assert check_questions(jsonl(*full_mix()), DOCUMENT_IDS) == []
+    assert check_questions(jsonl(*seed_set_fields()), DOCUMENT_IDS) == []
 
 
 def test_duplicate_and_missing_ids_are_reported() -> None:
@@ -260,7 +206,9 @@ def test_duplicate_and_missing_ids_are_reported() -> None:
 
 
 def test_document_ids_outside_the_snapshot_are_reported() -> None:
-    records = numbered(1, evidence=[evidence(), evidence(document_id="other-doc")])
+    records = numbered(
+        1, evidence=[evidence_fields(), evidence_fields(document_id="other-doc")]
+    )
 
     problems = check_questions(jsonl(*records), DOCUMENT_IDS)
 
@@ -289,7 +237,7 @@ def test_the_mix_reports_the_count_of_each_type_off_target() -> None:
 
 
 def test_the_authority_mix_allows_a_few_questions_either_way() -> None:
-    records = full_mix()
+    records = seed_set_fields()
 
     # 28 FAA and 14 TC: three questions moved to both.
     for position in (0, 1, 30):
@@ -299,9 +247,9 @@ def test_the_authority_mix_allows_a_few_questions_either_way() -> None:
 
 
 def test_every_problem_is_reported_at_once() -> None:
-    records = full_mix()
+    records = seed_set_fields()
     records[0]["question"] = ""
-    records[1]["evidence"] = [evidence(document_id="other-doc")]
+    records[1]["evidence"] = [evidence_fields(document_id="other-doc")]
 
     problems = check_questions(jsonl(*records), DOCUMENT_IDS)
 
