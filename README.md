@@ -18,6 +18,8 @@ The documents are not stored in this repository. Hangar downloads them from thei
 
 You need [uv](https://docs.astral.sh/uv/), Docker with Compose, `make` and `git`.
 
+Use uv 0.13.8, the version CI runs. `uv self update 0.13.8` installs it; an older uv than 0.12.22 refuses to run, because it would rewrite `uv.lock` in an older format.
+
 ```bash
 git clone https://github.com/pierrelouis-ippoliti/hangar.git
 cd hangar
