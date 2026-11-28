@@ -25,7 +25,6 @@ SETTING_NAMES = [
 ]
 FAKE_KEY = "fake-mistral-key-0123456789"
 STAGE_COMMANDS = [
-    ["seed", "run"],
     ["seed", "summarize"],
 ]
 
@@ -390,6 +389,35 @@ def test_ask_prints_the_answer_of_a_run_that_shares_its_log_file_run_id(
     (log_file,) = run_logs(workspace)
     assert calls == [{"question": "Why?", "run_id": log_file.stem, "record": record}]
     assert capsys.readouterr().out == "The answer [1].\n"
+
+
+@pytest.mark.parametrize("release", [False, True], ids=["trial", "release"])
+def test_seed_run_answers_the_seed_set_under_its_log_file_run_id(
+    release: bool, monkeypatch: pytest.MonkeyPatch, workspace: Path
+) -> None:
+    calls: list[dict[str, Any]] = []
+
+    def fake_run_seed(*args: Any, **kwargs: Any) -> None:
+        calls.append({"run_id": args[2], **kwargs})
+
+    monkeypatch.setattr("hangar.pipelines.commands.run_seed", fake_run_seed)
+    options = ["--release"] if release else []
+
+    assert main(["seed", "run", "--config", str(V0_CONFIG), *options]) == 0
+
+    (log_file,) = run_logs(workspace)
+    assert calls == [{"run_id": log_file.stem, "release": release}]
+
+
+def test_seed_run_stops_without_an_api_key_before_reading_the_questions(
+    workspace: Path,
+) -> None:
+    assert main(["seed", "run", "--config", str(V0_CONFIG)]) == 1
+
+    records = log_records(workspace)
+    assert {r["stage"] for r in records} == {"seed run"}
+    assert records[-1]["level"] == "ERROR"
+    assert "MISTRAL_API_KEY" in records[-1]["message"]
 
 
 def test_passage_prints_one_page_of_a_parsed_document(

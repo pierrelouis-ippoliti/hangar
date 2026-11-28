@@ -34,6 +34,7 @@ from hangar.pipelines.passage import (
     load_parsed_document,
 )
 from hangar.pipelines.search import format_results, run_search
+from hangar.pipelines.seed import run_seed
 from hangar.pipelines.settings import Settings, load_settings
 
 logger = logging.getLogger(__name__)
@@ -45,6 +46,7 @@ def run_command(
     question: str | None = None,
     *,
     record: bool = False,
+    release: bool = False,
     document: str | None = None,
     location: str | None = None,
 ) -> int:
@@ -65,6 +67,8 @@ def run_command(
         question: The question, for the commands that take one, such as
             ``search``.
         record: For ``ask``, whether to write the answer record too.
+        release: For ``seed run``, whether it is a release run, which
+            refuses a checkout with changes.
         document: For ``passage``, the document ID.
         location: For ``passage``, the location of the page or section to
             print, or None to list the document's locations.
@@ -98,7 +102,15 @@ def run_command(
             logger.info("read %s, config hash %s", config_path, config_digest)
             started = time.monotonic()
             exit_code = _run(
-                command, settings, config, question, run_id, record, document, location
+                command,
+                settings,
+                config,
+                question,
+                run_id,
+                record,
+                release,
+                document,
+                location,
             )
 
             if exit_code == 0:
@@ -124,6 +136,7 @@ def _run(
     question: str | None,
     run_id: str,
     record: bool,
+    release: bool,
     document: str | None,
     location: str | None,
 ) -> int:
@@ -160,6 +173,11 @@ def _run(
 
     if command == "ask":
         return _ask(settings, config, question, run_id, record)
+
+    if command == "seed run":
+        run_seed(settings, config, run_id, release=release)
+
+        return 0
 
     if command == "passage" and document is not None:
         print(_passage(settings, config, document, location))
