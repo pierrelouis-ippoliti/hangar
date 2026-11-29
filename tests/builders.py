@@ -7,6 +7,7 @@ cares about.
 
 import datetime
 import json
+from pathlib import Path
 from typing import Any
 
 from hangar.core.chunks import Chunk, PassageRef, chunk_id
@@ -16,6 +17,7 @@ from hangar.core.corpus import DocumentSpec
 from hangar.core.costs import Cost
 from hangar.core.parsed import PageLocation, SectionLocation
 from hangar.core.provenance import CodeVersion, Hardware
+from hangar.core.questions import read_questions
 from hangar.core.records import (
     AnswerRecord,
     ModelVersions,
@@ -25,11 +27,16 @@ from hangar.core.records import (
     run_totals,
 )
 from hangar.core.retrieval import ScoredChunk
+from hangar.evaluation.summary import SeedSummary, summarize_scores
+from hangar.files import file_sha256
 
 DOCUMENT_ID = "example-handbook"
 CHUNKER_ID = "fixed512"
 RUN_ID = "20261125T120000Z-1a2b3c4d"
 STARTED_AT = datetime.datetime(2026, 11, 25, 12, 0, 0, tzinfo=datetime.UTC)
+
+# Four made-up seed questions, their answer records and a scored sheet.
+SEED_FIXTURES = Path(__file__).parent / "fixtures" / "seed"
 
 
 def page(
@@ -341,3 +348,44 @@ def seed_set_fields() -> list[dict[str, Any]]:
         records.append(question_fields(id=f"q-{n:04d}", **changes))
 
     return records
+
+
+def seed_answers() -> list[AnswerRecord]:
+    """
+    The answer records of the fixture seed run, in file order.
+    """
+    lines = (SEED_FIXTURES / "seed-run.jsonl").read_text().splitlines()
+
+    return [AnswerRecord.model_validate_json(line) for line in lines]
+
+
+def seed_summary(**changes: Any) -> SeedSummary:
+    """
+    The summary of the fixture seed run, counted from its scored sheet.
+
+    The counts come from the fixture files, so no score is typed here. The
+    configuration hash is that of ``run_record()``.
+
+    Args:
+        **changes: Field values that replace the defaults, such as
+            ``config_hash="..."``.
+
+    Returns:
+        The validated summary.
+    """
+    questions, problems = read_questions(
+        (SEED_FIXTURES / "questions.jsonl").read_text()
+    )
+    assert problems == []
+
+    sheet = SEED_FIXTURES / "scoring.csv"
+    fields: dict[str, Any] = {
+        "config_hash": run_record().config_hash,
+        "questions_sha256": file_sha256(SEED_FIXTURES / "questions.jsonl"),
+        "answers_sha256": file_sha256(SEED_FIXTURES / "seed-run.jsonl"),
+        "scoring_sha256": file_sha256(sheet),
+        "scores": summarize_scores(sheet, questions, seed_answers()),
+    }
+    fields.update(changes)
+
+    return SeedSummary.model_validate(fields)

@@ -2,6 +2,7 @@
 
 import argparse
 from collections.abc import Sequence
+from datetime import date
 from importlib.metadata import version
 from pathlib import Path
 
@@ -19,6 +20,7 @@ COMMANDS = {
     "search": "find the passages for a question, without the language model",
     "ask": "answer a question from the documents, with citations",
     "passage": "print the parsed text of a page or section, to copy quotes",
+    "release-card": "print the release card from the published seed results",
 }
 
 # The commands that take a question as their first argument.
@@ -39,6 +41,7 @@ def build_parser() -> argparse.ArgumentParser:
         Every subcommand takes `--config`; `search` and `ask` also take a
         question, and `ask` takes `--record`. `passage` takes a document ID
         and an optional location. `seed run` takes `--release`.
+        `release-card` takes `--date` and `--readme`.
     """
     parser = argparse.ArgumentParser(
         prog="hangar",
@@ -68,6 +71,9 @@ def build_parser() -> argparse.ArgumentParser:
 
         if name == "passage":
             _add_passage_arguments(command)
+
+        if name == "release-card":
+            _add_release_card_arguments(command)
 
     seed = commands.add_parser("seed", help="run or summarize the seed questions")
 
@@ -117,6 +123,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         release=getattr(args, "release", False),
         document=getattr(args, "document", None),
         location=getattr(args, "location", None),
+        release_date=getattr(args, "date", None),
+        readme=getattr(args, "readme", None),
     )
 
 
@@ -144,4 +152,18 @@ def _add_passage_arguments(command: argparse.ArgumentParser) -> None:
         nargs="?",
         help="p142 (a PDF page index), s571.10 (a section) or front; "
         "without it, the document's locations are listed",
+    )
+
+
+def _add_release_card_arguments(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "--date",
+        type=date.fromisoformat,
+        required=True,
+        help="the day of the release, such as 2026-12-10",
+    )
+    command.add_argument(
+        "--readme",
+        type=Path,
+        help="also rewrite the results table between the markers of this README",
     )

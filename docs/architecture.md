@@ -64,7 +64,7 @@ All the code lives in one package, `src/hangar/`, split by stage. A package fold
 | `indexing` | Vector index interface, Qdrant adapter, collection naming, index manifest |
 | `retrieval` | Retriever interface, dense retriever |
 | `generation` | Prompt rendering, LLM client interface, Mistral adapter, rate limiter, citations |
-| `evaluation` | Seed set loading, scoring sheet export, summary |
+| `evaluation` | Seed set loading, scoring sheet export, summary, release card |
 | `pipelines` | The build, answer and seed-run pipelines, and the registry that turns configuration into objects |
 | `cli` | The `hangar` command |
 
@@ -97,7 +97,7 @@ import-linter checks these rules in CI, through the contracts in `pyproject.toml
 
 ## Commands and logs
 
-`hangar` has one subcommand per stage, plus `doctor` and `passage` (see [Evaluate](#evaluate)). Each takes `--config`, the pipeline file (`configs/pipelines/v0.yaml` by default). `cli` only parses the command line; `pipelines.commands` runs the command:
+`hangar` has one subcommand per stage, plus `doctor`, `passage` and `release-card` (see [Evaluate](#evaluate)). Each takes `--config`, the pipeline file (`configs/pipelines/v0.yaml` by default). `cli` only parses the command line; `pipelines.commands` runs the command:
 
 1. It reads the environment settings and the pipeline file. An unusable file of either kind is reported on the screen, since no run has started yet.
 2. It starts a run with its own ID, such as `20261105T142233Z-1a2b3c4d`: the start time in UTC and the first eight characters of the configuration hash. The log file and the run record of an answering run share this ID. Two runs of the same configuration started in the same second get the same ID, and their logs go to one file.
@@ -465,3 +465,18 @@ The scoring sheet is not a DVC output. DVC would see the hand scores as a change
 - `config_hash`, and the SHA-256 of the seed questions, the answers and the sheet. There is no time, run ID or commit, so the same files always give the same summary; the run ID is in `run.json`. The summary holds counts and question IDs only, no document text (ADR-0003).
 
 It refuses a sheet that isn't complete and writes nothing then. The error names the file and lists every problem by question: a seed question with no row or with more than one, a row that isn't a seed question, a missing column, an empty cell or a value off the rubric, such as `q-0003: cause is empty` or `q-0001: correctness '3' is not one of 0, 1, 2`. Only `notes` may stay empty, and the `retrieval` cell of a question without evidence must. Spaces around a value are ignored; case is not. The summary is not a DVC stage, since the sheet it reads is scored by hand and is not a DVC output either.
+
+**The release card** (`hangar release-card`, `evaluation.release_card`). At the release, `uv run hangar release-card --date 2026-12-10 --readme README.md` reads `results/v0/summary.json` and `run.json`, prints the release card for the post (#36) and the GitHub release, and rewrites the README results table. No figure is typed by hand. Each field comes from a file or from the command line:
+
+| Field | Source |
+| --- | --- |
+| Version | The package version in `pyproject.toml` |
+| Date | `--date`, the day of the release, since no results file records it |
+| Git tag | `v` followed by the version, the project's tagging rule |
+| Commit, corpus snapshot, configuration hash, models, seed run, tokens, cost, time | `run.json` |
+| Evaluation set | `summary.json`: the number of questions and the SHA-256 of the questions file. The seed set has no version label of its own, so its hash identifies it |
+| Seed set results | `summary.json`: the count of each score on each rubric dimension and of each failure cause, and the answers without a valid citation with their question IDs |
+
+The card holds counts, IDs and hashes only, never question or document text (ADR-0003), and the same files always give the same card. It refuses a run that isn't a release run, a summary and a run from different configurations, and a missing or invalid file, naming the file and the command that writes it.
+
+With `--readme`, the command replaces everything between the README's `<!-- results:start -->` and `<!-- results:end -->` lines with the card's score rows, under the release's tag. A README without exactly one of each, in that order, is refused and left unchanged. Without `--readme`, nothing is written.
