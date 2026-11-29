@@ -132,8 +132,9 @@ stages:
           cache: false
 
   # Answer the 50 seed questions and write the scoring sheet. A release
-  # run: it refuses a checkout with changed or untracked files, so the
-  # committed results point at the exact code that ran. Commit dvc.lock
+  # run, the only kind that publishes to results/: it refuses a checkout
+  # with changed or untracked files, so the committed results point at the
+  # exact code that ran. Commit dvc.lock
   # first when an earlier stage changed it. DVC would delete the outputs
   # before the run, which itself dirties the checkout, so they persist and
   # the run replaces them. The scoring sheet is not a DVC output: it is

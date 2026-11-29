@@ -2,16 +2,20 @@
 The seed run, every seed question answered, and the summary of its scores.
 
 The run's records go to a new folder of their own, ``<data folder>/runs/<run
-ID>/``, like those of ``hangar ask --record``. Once every question is
-answered, its three files are copied to ``results/<run name>/``, the
-committed results, where they replace those of the previous seed run:
+ID>/``, like those of ``hangar ask --record``:
 
 - ``seed-run.jsonl``: one answer record per question, in file order.
 - ``run.json``: the run record.
 - ``scoring.csv``: the scoring sheet, to score by hand.
 
+Once every question is answered, a release run copies the three files to
+``results/<run name>/``, the committed results, where they replace those of
+the previous seed run. A run without ``--release`` is a trial, and its files
+stay in its run folder.
+
 Once the sheet is scored, ``summarize_seed`` writes ``summary.json`` next to
-it, with the counts of its scores.
+it, with the counts of its scores. It refuses results whose ``run.json`` is
+not that of a release run on a clean commit.
 """
 
 import logging
@@ -20,7 +24,7 @@ from pathlib import Path
 
 from hangar.core.config import PipelineConfig, config_hash
 from hangar.core.errors import HangarError
-from hangar.core.records import AnswerRecord
+from hangar.core.records import AnswerRecord, RunRecord
 from hangar.core.retrieval import ScoredChunk
 from hangar.corpus.manifest import load_snapshot
 from hangar.evaluation.scoring import hand_scored_rows, scoring_sheet
@@ -55,6 +59,10 @@ class SeedResultsMissingError(HangarError):
     """A summary asked for before a seed run published its results."""
 
 
+class NotAReleaseRunError(HangarError):
+    """Published seed results that don't come from a release run on a clean commit."""
+
+
 def run_seed(
     settings: Settings,
     config: PipelineConfig,
@@ -67,13 +75,13 @@ def run_seed(
     llm: LlmClient | None = None,
 ) -> None:
     """
-    Answer every seed question, then publish the records and the scoring sheet.
+    Answer every seed question, and write the records and the scoring sheet.
 
     The quick checks come first: the API key, the manifest, the seed
     questions, the prompt file and, for a release run, the checkout. Only
-    then is the embedding model loaded and the language model called. A run
-    that stops halfway keeps its answers in its run folder, and publishes
-    nothing.
+    then is the embedding model loaded and the language model called. Only
+    a release run that answers every question publishes its files to
+    ``results/``. Any other run keeps them in its run folder.
 
     Args:
         settings: Where Hangar runs: the data folder, the Qdrant server,
@@ -81,10 +89,10 @@ def run_seed(
         config: The pipeline configuration.
         run_id: The run's ID, shared with its log file.
         release: Whether the run produces release results, which must come
-            from a clean commit.
+            from a clean commit and are the only ones published.
         questions_path: The seed questions file.
-        results_dir: The folder of committed results. The files go to
-            ``<results_dir>/<run name>/``.
+        results_dir: The folder of committed results. A release run's files
+            go to ``<results_dir>/<run name>/``.
         retriever: The retriever to use instead of the configured one, for
             tests.
         llm: The language model client to use instead of the configured
@@ -136,8 +144,18 @@ def run_seed(
     run.finish()
     sheet = scoring_sheet(questions, retrieved)
     (run_folder / SCORING_FILE).write_text(sheet, encoding="utf-8")
-
     results_folder = results_dir / config.run.name
+
+    if not release:
+        logger.info(
+            "this is not a release run, so its files stay in %s; only "
+            "hangar seed run --release publishes them to %s",
+            run_folder,
+            results_folder,
+        )
+
+        return
+
     _refuse_to_replace_hand_scores(results_folder / SCORING_FILE, sheet)
     _publish(run_folder, results_folder)
 
@@ -221,7 +239,8 @@ def summarize_seed(
 
     The summary goes to ``<results_dir>/<run name>/summary.json``, next to
     the sheet and the answer records it counts. Nothing is written when the
-    sheet is not completely scored.
+    sheet is not completely scored, or when ``run.json`` is not that of a
+    release run on a clean commit.
 
     Args:
         config: The pipeline configuration.
@@ -229,8 +248,10 @@ def summarize_seed(
         results_dir: The folder of committed results.
 
     Raises:
-        SeedResultsMissingError: If the sheet or the answer records are
-            missing.
+        SeedResultsMissingError: If the sheet, the answer records or the
+            run record are missing.
+        NotAReleaseRunError: If the run record is not that of a release
+            run, or has no commit or a dirty one.
         ConfigError: If the manifest can't be read.
         SeedQuestionsError: If the seed questions file is missing or is not
             a complete, valid seed set.
@@ -240,12 +261,15 @@ def summarize_seed(
     results_folder = results_dir / config.run.name
     sheet = results_folder / SCORING_FILE
     answers_path = results_folder / ANSWERS_FILE
+    run_path = results_folder / RUN_FILE
 
-    for path in (sheet, answers_path):
+    for path in (sheet, answers_path, run_path):
         if not path.is_file():
             raise SeedResultsMissingError(
-                f"{path} is missing; run hangar seed run first"
+                f"{path} is missing; run hangar seed run --release first"
             )
+
+    _require_release_run(run_path)
 
     corpus = config.corpus
     documents = load_snapshot(corpus.manifest, corpus.snapshot)
@@ -267,6 +291,24 @@ def summarize_seed(
         summary_path,
         scores.questions,
         scores.answers_without_valid_citation.count,
+    )
+
+
+def _require_release_run(run_path: Path) -> None:
+    run = RunRecord.model_validate_json(run_path.read_text(encoding="utf-8"))
+
+    if not run.release:
+        problem = "which was not a release run"
+    elif run.code is None:
+        problem = "which has no known commit"
+    elif run.code.dirty:
+        problem = f"which ran from a dirty checkout of commit {run.code.commit}"
+    else:
+        return
+
+    raise NotAReleaseRunError(
+        f"{run_path} is the record of run {run.run_id}, {problem}; only the "
+        "results of hangar seed run --release, from a clean commit, are summarized"
     )
 
 
