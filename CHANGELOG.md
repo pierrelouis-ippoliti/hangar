@@ -18,6 +18,7 @@ Added:
 Added:
 
 - `hangar release-card --date <day>`, which prints the release card from `results/v0/summary.json` and `run.json`: version, date, git tag, commit, corpus snapshot, evaluation set, models, the seed run's tokens, cost and time, and the seed set results. `--readme` rewrites the README results table between its marker lines. Every figure comes from a file, and the card holds counts, IDs and hashes only (#96).
+- The seed set has a name, `s1`, set in the pipeline file as `evaluation.seed_set` and kept in `run.json` and `summary.json`. The release card shows it with the questions file's SHA-256, and refuses results that name different sets. The card also shows where the seed run embedded the questions, from `run.json`'s `embedding_hardware` (#102).
 
 Fixed:
 
