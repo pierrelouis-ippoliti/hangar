@@ -1,6 +1,16 @@
 # The build pipeline: fetch, parse, chunk, embed, index, then the seed run.
-# Each stage issue adds its own stage here, with its parameters read from
-# configs/pipelines/v0.yaml.
+# Each stage reads its parameters from configs/pipelines/v0.yaml.
+#
+# Paths that depend on the configuration take their values from it, through
+# ${...} variables, so a changed snapshot or run name moves the outputs with
+# it. Below the snapshot folder, the code names the chunker and embedder
+# folders (fixed512, bge-m3-dense) from the configuration, in ways DVC can't
+# compute. So chunk and embed declare the whole snapshot folder as their
+# output: a new chunk size or model writes inside it, and DVC sees the
+# change.
+vars:
+  - configs/pipelines/v0.yaml:corpus,generation,run
+
 stages:
   # Download every document of the snapshot into data/raw and check its hash.
   # The documents are not Hangar's to redistribute, so DVC doesn't cache
@@ -9,7 +19,7 @@ stages:
   fetch:
     cmd: hangar fetch --config configs/pipelines/v0.yaml
     deps:
-      - corpus/manifest.yaml
+      - ${corpus.manifest}
     params:
       - configs/pipelines/v0.yaml:
           - corpus
@@ -26,7 +36,7 @@ stages:
   parse:
     cmd: hangar parse --config configs/pipelines/v0.yaml
     deps:
-      - corpus/manifest.yaml
+      - ${corpus.manifest}
       - data/raw
       - src/hangar/core/parsed.py
       - src/hangar/parsing
@@ -36,9 +46,9 @@ stages:
           - parsing
           - run.name
     outs:
-      - data/parsed/c1:
+      - data/parsed/${corpus.snapshot}:
           cache: false
-      - results/v0/parse-report.json:
+      - results/${run.name}/parse-report.json:
           cache: false
 
   # Split every parsed document into chunks of at most 512 tokens, counted
@@ -48,7 +58,7 @@ stages:
   chunk:
     cmd: hangar chunk --config configs/pipelines/v0.yaml
     deps:
-      - data/parsed/c1
+      - data/parsed/${corpus.snapshot}
       - src/hangar/core/chunks.py
       - src/hangar/chunking
     params:
@@ -58,7 +68,7 @@ stages:
           - embedding.model
           - embedding.revision
     outs:
-      - data/chunks/c1/fixed512:
+      - data/chunks/${corpus.snapshot}:
           cache: false
 
   # Turn every chunk into a BGE-M3 dense vector. The vectors hold no
@@ -69,14 +79,14 @@ stages:
   embed:
     cmd: hangar embed --config configs/pipelines/v0.yaml
     deps:
-      - data/chunks/c1/fixed512/chunks.jsonl
+      - data/chunks/${corpus.snapshot}
       - src/hangar/core/vectors.py
       - src/hangar/embedding
     params:
       - configs/pipelines/v0.yaml:
           - embedding
     outs:
-      - data/vectors/c1/fixed512/bge-m3-dense
+      - data/vectors/${corpus.snapshot}
 
   # Load the chunks and their vectors into the Qdrant collection
   # c1__fixed512__bge-m3-dense, deleting and rebuilding it (ADR-0008). The
@@ -89,15 +99,15 @@ stages:
     cmd: hangar index --config configs/pipelines/v0.yaml
     always_changed: true
     deps:
-      - data/chunks/c1/fixed512/chunks.jsonl
-      - data/vectors/c1/fixed512/bge-m3-dense
+      - data/chunks/${corpus.snapshot}
+      - data/vectors/${corpus.snapshot}
       - src/hangar/indexing
     params:
       - configs/pipelines/v0.yaml:
           - index
           - run.name
     outs:
-      - results/v0/index-manifest.json:
+      - results/${run.name}/index-manifest.json:
           cache: false
 
   # Answer the 50 seed questions and write the scoring sheet. A release
@@ -112,8 +122,8 @@ stages:
     cmd: hangar seed run --release --config configs/pipelines/v0.yaml
     deps:
       - eval/seed/questions.jsonl
-      - prompts/answer-v0.md
-      - results/v0/index-manifest.json
+      - prompts/${generation.prompt}.md
+      - results/${run.name}/index-manifest.json
       - src/hangar/core/questions.py
       - src/hangar/core/records.py
       - src/hangar/evaluation
@@ -130,9 +140,9 @@ stages:
           - prices
           - run.name
     outs:
-      - results/v0/seed-run.jsonl:
+      - results/${run.name}/seed-run.jsonl:
           cache: false
           persist: true
-      - results/v0/run.json:
+      - results/${run.name}/run.json:
           cache: false
           persist: true
