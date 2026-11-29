@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 
+from hangar.core.provenance import Hardware
 from hangar.embedding.embedder import Embedder
 from hangar.pipelines.config import load_pipeline_config
 from hangar.pipelines.registry import build_embedder
@@ -113,3 +114,26 @@ def test_loading_the_model_never_fetches_a_safetensors_copy(
     build_embedder(CONFIG.embedding, "cpu")
 
     assert calls == []
+
+
+def test_the_embedder_reports_the_device_it_runs_on(embedder: Embedder) -> None:
+    device = Settings().device
+
+    assert embedder.hardware.device.split(":")[0] == device
+    assert (embedder.hardware.gpu is not None) == (device == "cuda")
+
+
+def test_a_cuda_device_is_reported_with_its_gpu_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Imported here, like the model, so collecting the tests never loads torch.
+    import torch
+
+    from hangar.embedding.st_embedder import device_hardware
+
+    monkeypatch.setattr(torch.cuda, "get_device_name", lambda device: "Example GPU")
+
+    assert device_hardware(torch.device("cuda:0")) == Hardware(
+        device="cuda:0", gpu="Example GPU"
+    )
+    assert device_hardware(torch.device("cpu")) == Hardware(device="cpu", gpu=None)

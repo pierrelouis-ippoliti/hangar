@@ -1,6 +1,7 @@
 import pytest
 from qdrant_client import QdrantClient
 
+from hangar.core.provenance import Hardware
 from hangar.embedding.embedder import HashEmbedder
 from hangar.indexing.qdrant import QdrantIndex
 from hangar.retrieval.dense import DenseRetriever
@@ -58,3 +59,11 @@ def test_the_fixed_retriever_returns_its_chunks_in_order_whatever_the_question()
         assert [r.chunk for r in results] == CHUNKS[:2]
         assert [r.rank for r in results] == [1, 2]
         assert {r.retriever_id for r in results} == {"fixed"}
+
+
+def test_the_dense_retriever_reports_its_embedder_s_hardware() -> None:
+    assert dense(top_k=3).embedding_hardware == Hardware(device="cpu", gpu=None)
+
+
+def test_the_fixed_retriever_reports_no_embedding_hardware() -> None:
+    assert FixedRetriever(CHUNKS).embedding_hardware is None

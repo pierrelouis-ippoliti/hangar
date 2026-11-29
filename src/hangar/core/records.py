@@ -26,7 +26,7 @@ from hangar.core.completions import Completion
 from hangar.core.config import CommitHash
 from hangar.core.corpus import DOCUMENT_ID_PATTERN
 from hangar.core.costs import Cost, total_cost
-from hangar.core.provenance import CodeVersion
+from hangar.core.provenance import CodeVersion, Hardware
 from hangar.core.retrieval import ScoredChunk
 
 
@@ -175,6 +175,9 @@ class RunRecord(RecordModel):
             clean commit.
         snapshot: The corpus snapshot, such as ``c1``.
         models: The embedding and language models, pinned.
+        embedding_hardware: Where the embedding model ran to embed the
+            questions, as it reported it at run time, or None when the
+            run's retriever had no embedding model, as in tests.
         started_at: When the run started.
         ended_at: When the run ended.
         totals: The tokens, cost and time of all its answers.
@@ -186,6 +189,7 @@ class RunRecord(RecordModel):
     release: bool
     snapshot: str = Field(min_length=1)
     models: ModelVersions
+    embedding_hardware: Hardware | None
     started_at: AwareDatetime
     ended_at: AwareDatetime
     totals: RunTotals

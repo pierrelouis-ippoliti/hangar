@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 
 from hangar.core.config import PipelineConfig, config_hash
 from hangar.core.errors import HangarError
-from hangar.core.provenance import CodeVersion
+from hangar.core.provenance import CodeVersion, Hardware
 from hangar.core.records import AnswerRecord, ModelVersions, RunRecord, run_totals
 from hangar.observability.recorder import RunRecorder
 
@@ -79,9 +79,13 @@ class AnsweringRun:
         self._recorder.record_answer(answer)
         self._answers.append(answer)
 
-    def finish(self) -> RunRecord:
+    def finish(self, embedding_hardware: Hardware | None) -> RunRecord:
         """
         End the run and record its run record.
+
+        Args:
+            embedding_hardware: Where the retriever's embedding model ran,
+                as the retriever reports it, or None when it has none.
 
         Returns:
             The run record, with the totals of every recorded answer.
@@ -98,6 +102,7 @@ class AnsweringRun:
                 embedding_revision=config.embedding.revision,
                 generation_model=config.generation.model,
             ),
+            embedding_hardware=embedding_hardware,
             started_at=self._started_at,
             ended_at=self._clock(),
             totals=run_totals(self._answers),

@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from typing import Protocol
 
 from hangar.core.chunks import Chunk
+from hangar.core.provenance import Hardware
 from hangar.core.retrieval import ScoredChunk
 
 
@@ -15,9 +16,12 @@ class Retriever(Protocol):
 
     Attributes:
         id: The retriever's ID, such as ``dense``, written in each result.
+        embedding_hardware: Where its embedding model runs, or None for a
+            retriever without one.
     """
 
     id: str
+    embedding_hardware: Hardware | None
 
     def retrieve(self, question: str) -> list[ScoredChunk]:
         """
@@ -41,6 +45,7 @@ class FixedRetriever:
 
     Attributes:
         id: Always ``fixed``.
+        embedding_hardware: Always None: it embeds nothing.
     """
 
     def __init__(self, chunks: Sequence[Chunk]) -> None:
@@ -51,6 +56,7 @@ class FixedRetriever:
             chunks: The chunks to return, in order.
         """
         self.id = "fixed"
+        self.embedding_hardware: Hardware | None = None
         self._chunks = list(chunks)
 
     def retrieve(self, question: str) -> list[ScoredChunk]:

@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from typing import Protocol
 
 from hangar.core.errors import HangarError
+from hangar.core.provenance import Hardware
 
 
 class EmbedError(HangarError):
@@ -29,12 +30,14 @@ class Embedder(Protocol):
         revision: The model's revision, such as its commit hash.
         dimension: How many values each vector has.
         normalized: Whether the vectors have unit length.
+        hardware: Where the model runs, as it reports it once loaded.
     """
 
     model_id: str
     revision: str
     dimension: int
     normalized: bool
+    hardware: Hardware
 
     def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
         """
@@ -74,6 +77,7 @@ class HashEmbedder:
         revision: The version of the hashing scheme, ``1``.
         dimension: How many values each vector has.
         normalized: Always True.
+        hardware: Always the CPU and no GPU: it hashes in plain Python.
     """
 
     def __init__(self, dimension: int = 8) -> None:
@@ -87,6 +91,7 @@ class HashEmbedder:
         self.revision = "1"
         self.dimension = dimension
         self.normalized = True
+        self.hardware = Hardware(device="cpu", gpu=None)
 
     def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
         """

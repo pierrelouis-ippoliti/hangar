@@ -1,6 +1,7 @@
 import json
 import re
 import socket
+from datetime import date
 from importlib.metadata import version
 from pathlib import Path
 from typing import Any
@@ -10,8 +11,11 @@ import yaml
 
 from hangar.cli import main
 from hangar.core.config import config_hash
+from hangar.core.records import run_totals
+from hangar.evaluation.release_card import release_card, results_table
 from hangar.pipelines.commands import run_command
 from hangar.pipelines.config import load_pipeline_config
+from tests.builders import run_record, seed_answers, seed_summary
 from tests.fixture_corpus import FixtureCorpus
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -79,8 +83,52 @@ def test_seed_summarize_without_a_seed_run_names_the_missing_sheet(
     records = log_records(workspace)
     assert {r["stage"] for r in records} == {"seed summarize"}
     assert records[-1]["message"] == (
-        "results/v0/scoring.csv is missing; run hangar seed run first"
+        "results/v0/scoring.csv is missing; run hangar seed run --release first"
     )
+
+
+def test_release_card_without_a_summary_names_the_missing_file(
+    workspace: Path,
+) -> None:
+    argv = ["release-card", "--date", "2026-12-10", "--config", str(V0_CONFIG)]
+
+    assert main(argv) == 1
+
+    records = log_records(workspace)
+    assert {r["stage"] for r in records} == {"release-card"}
+    assert records[-1]["message"] == (
+        "results/v0/summary.json is missing; run hangar seed summarize first"
+    )
+
+
+def test_release_card_prints_the_card_and_rewrites_the_readme_table(
+    workspace: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    summary = seed_summary()
+    run = run_record(release=True, totals=run_totals(seed_answers()))
+    results = workspace / "results" / "v0"
+    results.mkdir(parents=True)
+    (results / "summary.json").write_text(summary.model_dump_json())
+    (results / "run.json").write_text(run.model_dump_json())
+    readme = workspace / "README.md"
+    readme.write_text("<!-- results:start -->\n<!-- results:end -->\n")
+    argv = ["release-card", "--date", "2026-12-10", "--readme", "README.md"]
+
+    assert main([*argv, "--config", str(V0_CONFIG)]) == 0
+
+    hangar_version = version("hangar")
+    card = release_card(
+        summary, run, version=hangar_version, release_date=date(2026, 12, 10)
+    )
+    assert capsys.readouterr().out == card
+    assert results_table(summary, version=hangar_version) in readme.read_text()
+
+
+def test_release_card_needs_a_date() -> None:
+    with pytest.raises(SystemExit) as exit_info:
+        main(["release-card"])
+
+    assert exit_info.value.code == 2
 
 
 def test_a_command_with_invalid_arguments_is_refused_by_name(

@@ -22,6 +22,7 @@ from hangar.chunking.tokens import WhitespaceCounter
 from hangar.core.chunks import Chunk, chunker_id
 from hangar.core.config import PipelineConfig, config_hash
 from hangar.core.parsed import ParsedFile
+from hangar.core.provenance import CodeVersion, Hardware
 from hangar.core.records import AnswerRecord, RunRecord
 from hangar.core.vectors import embedder_id
 from hangar.embedding.embedder import HashEmbedder
@@ -153,10 +154,13 @@ def answered(built: Built) -> Answered:
 
 
 @pytest.fixture
-def seeded(built: Built) -> Path:
+def seeded(built: Built, monkeypatch: pytest.MonkeyPatch) -> Path:
     """
-    Answer a made-up seed set on the built corpus, and return the folder of
-    its published results.
+    Answer a made-up seed set on the built corpus in a release run, and
+    return the folder of its published results.
+
+    Only a release run publishes, and it needs a clean commit, so the code
+    version of the checkout is replaced by a clean one.
 
     q-0001's grade-2 quote is the first words of the chunk retrieved first
     for it, so its retrieval proposal is a hit.
@@ -168,11 +172,14 @@ def seeded(built: Built) -> Path:
     questions_path = built.corpus.folder / "questions.jsonl"
     questions_path.write_text(jsonl(*questions))
     results = built.corpus.folder / "results"
+    clean = CodeVersion(commit="0123456789" * 4, dirty=False)
+    monkeypatch.setattr("hangar.pipelines.seed.code_version", lambda _: clean)
 
     run_seed(
         built.settings,
         built.config,
         new_run_id(config_hash(built.config), datetime.datetime.now(datetime.UTC)),
+        release=True,
         questions_path=questions_path,
         results_dir=results,
         retriever=built.retriever,
@@ -268,6 +275,8 @@ def test_the_run_record_carries_the_provenance(answered: Answered) -> None:
     assert run.code is not None
     assert len(run.code.commit) == 40
     assert isinstance(run.code.dirty, bool)
+    # The built corpus is searched with the hash embedder.
+    assert run.embedding_hardware == Hardware(device="cpu", gpu=None)
     assert run.totals.answers == 1
 
 
@@ -282,6 +291,7 @@ def test_the_seed_run_answers_every_question_and_proposes_retrieval(
         rows = list(csv.DictReader(sheet))
 
     assert len(answers) == run.totals.answers == len(rows) == 50
+    assert run.embedding_hardware == Hardware(device="cpu", gpu=None)
     assert rows[0]["retrieval"] == "hit"
     assert {row["retrieval"] for row in rows[:45]} <= {"hit", "partial", "miss"}
     assert {row["retrieval"] for row in rows[45:]} == {""}

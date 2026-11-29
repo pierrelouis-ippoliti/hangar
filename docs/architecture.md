@@ -64,7 +64,7 @@ All the code lives in one package, `src/hangar/`, split by stage. A package fold
 | `indexing` | Vector index interface, Qdrant adapter, collection naming, index manifest |
 | `retrieval` | Retriever interface, dense retriever |
 | `generation` | Prompt rendering, LLM client interface, Mistral adapter, rate limiter, citations |
-| `evaluation` | Seed set loading, scoring sheet export, summary |
+| `evaluation` | Seed set loading, scoring sheet export, summary, release card |
 | `pipelines` | The build, answer and seed-run pipelines, and the registry that turns configuration into objects |
 | `cli` | The `hangar` command |
 
@@ -97,7 +97,7 @@ import-linter checks these rules in CI, through the contracts in `pyproject.toml
 
 ## Commands and logs
 
-`hangar` has one subcommand per stage, plus `doctor` and `passage` (see [Evaluate](#evaluate)). Each takes `--config`, the pipeline file (`configs/pipelines/v0.yaml` by default). `cli` only parses the command line; `pipelines.commands` runs the command:
+`hangar` has one subcommand per stage, plus `doctor`, `passage` and `release-card` (see [Evaluate](#evaluate)). Each takes `--config`, the pipeline file (`configs/pipelines/v0.yaml` by default). `cli` only parses the command line; `pipelines.commands` runs the command:
 
 1. It reads the environment settings and the pipeline file. An unusable file of either kind is reported on the screen, since no run has started yet.
 2. It starts a run with its own ID, such as `20261105T142233Z-1a2b3c4d`: the start time in UTC and the first eight characters of the configuration hash. The log file and the run record of an answering run share this ID. Two runs of the same configuration started in the same second get the same ID, and their logs go to one file.
@@ -114,9 +114,11 @@ The Mistral API key is replaced by `[REDACTED]` before any record is written, in
 The language model's output can vary even at temperature 0, so every answer is stored rather than assumed reproducible. An answering run, such as `hangar ask` or `hangar seed run`, keeps two kinds of record, both defined in `core.records`:
 
 - **Answer record**, one per question: the run ID, the seed question's ID (none for `hangar ask`), the question, a reference to each retrieved chunk (its ID, score, document ID and pages or sections, never its text), the prompt version, the completion with its token counts, the citations (invalid ones included), the retrieval and generation times, and the cost.
-- **Run record**, one per run: the run ID, the configuration hash, the git commit and dirty flag (none outside a git checkout), whether it was a release run, the snapshot, the embedding model and its revision, the language model's dated ID, the start and end times, and the totals over its answers: the number of answers, the input and output tokens, the cost, and the retrieval and generation times.
+- **Run record**, one per run: the run ID, the configuration hash, the git commit and dirty flag (none outside a git checkout), whether it was a release run, the snapshot, the embedding model and its revision, the language model's dated ID, the embedding hardware, the start and end times, and the totals over its answers: the number of answers, the input and output tokens, the cost, and the retrieval and generation times.
 
 An answer cut off at the output token limit shows in its record as `completion.finish_reason` set to `length`, instead of `stop`.
+
+**The embedding hardware** (`embedding_hardware`, a `core.provenance.Hardware`) is where the embedding model ran to embed the questions: `device`, the torch device the loaded model is on, such as `cpu` or `cuda:0`, and `gpu`, the GPU's name on CUDA, such as `NVIDIA T600 Laptop GPU`, otherwise null. The embedder reports it at run time, so it is the device the model actually used, not the `HANGAR_DEVICE` asked for. The retriever passes on its embedder's report. The hash embedder reports `cpu` with no GPU, and a retriever without an embedding model, such as the fixed retriever of the tests, reports nothing, so the field is null. The chunk vectors may have been made on other hardware: the embed stage runs on its own, possibly on a borrowed GPU.
 
 Answer records are committed, and the documents are never redistributed ([ADR-0003](adr/0003-licences.md)), so a record keeps where each chunk is, not what it says; the chunk ID finds the text again in the chunks file.
 
@@ -231,7 +233,7 @@ The `chunk` DVC stage depends on `data/parsed/<snapshot>`, the chunk model and t
 
 The embed stage turns each chunk into one vector with the dense output of BGE-M3, through sentence-transformers. Its sparse and multi-vector outputs wait for v3.
 
-- **Embedder interface** (`embedding.embedder.Embedder`): `embed_documents` for chunks and `embed_query` for questions, because some models encode them differently. BGE-M3 encodes both the same way. An embedder reports its model ID, revision, dimension, and whether its vectors are normalised.
+- **Embedder interface** (`embedding.embedder.Embedder`): `embed_documents` for chunks and `embed_query` for questions, because some models encode them differently. BGE-M3 encodes both the same way. An embedder reports its model ID, revision, dimension, whether its vectors are normalised, and the hardware it runs on (see [Run records](#run-records)).
 - **BGE-M3** (`embedding.st_embedder.SentenceTransformerEmbedder`): `BAAI/bge-m3` loaded at the commit hash in `embedding.revision`, with unit-length vectors of 1,024 values. The batch size comes from `embedding.batch_size`, and the device from the `HANGAR_DEVICE` setting (`cpu`, `cuda` or `mps`). The registry imports this module only when it builds the embedder, because sentence-transformers loads torch, which takes seconds; the other commands start without it.
 - **Only the pinned weights are fetched.** The pinned revision has only `pytorch_model.bin`. After loading such a file, transformers starts a thread that downloads a safetensors copy (2.3 GB) from a bot's pull request on the model page, an unpinned branch. The model never loads that copy, so the adapter turns this off with `DISABLE_SAFETENSORS_CONVERSION`, and a model test checks it.
 - **Hash embedder** (`embedding.embedder.HashEmbedder`), for tests: a unit-length vector derived from the text's SHA-256. The same text always gives the same vector, and no model is loaded.
@@ -433,11 +435,11 @@ Both tests read a draft kept elsewhere when `SEED_QUESTIONS` names it: `SEED_QUE
 1. It checks the quick things first: the API key, the manifest, the seed questions and the prompt file. The questions go through `evaluation.seed.load_seed_questions`, which applies every check of `check_questions`, the mix included, so a set still being written is refused. The error lists each problem with its question ID, line and field, such as `q-0003 (line 3): evidence[0].grade: ...`.
 2. It answers each question, in file order, through the answer pipeline. The answer records go to `<data folder>/runs/<run ID>/seed-run.jsonl` as they are made, then the run record to `run.json`, like those of `hangar ask --record`. The recorder refuses a folder that already exists, so a run never writes into the folder of another.
 3. It writes the scoring sheet, `scoring.csv`, into the same folder.
-4. Once every question is answered, it copies the three files to `results/<run name>/`, `results/v0/` for v0, where they replace the previous seed run's files. A run that stops halfway keeps its answers in its run folder and publishes nothing. Git keeps the earlier files.
+4. Once every question is answered, a release run copies the three files to `results/<run name>/`, `results/v0/` for v0, where they replace the previous seed run's files. A run without `--release` is a trial: it publishes nothing, and its log says its files stay in its run folder. A run that stops halfway keeps its answers in its run folder and publishes nothing either. Git keeps the earlier files.
 
-**Hand scores are never replaced.** Before copying anything, the seed run compares the published `scoring.csv` with its own sheet. If any row has a filled `correctness`, `citations`, `behaviour`, `cause` or `notes` cell, or a `retrieval` cell that differs from this run's proposal, the run stops with an error that names the file and the questions, and says to commit or move it before rerunning. None of the three files is copied, so the published files always come from one run; this run's files stay in its run folder.
+**Hand scores are never replaced.** Before copying anything, a release run compares the published `scoring.csv` with its own sheet. If any row has a filled `correctness`, `citations`, `behaviour`, `cause` or `notes` cell, or a `retrieval` cell that differs from this run's proposal, the run stops with an error that names the file and the questions, and says to commit or move it before rerunning. None of the three files is copied, so the published files always come from one run; this run's files stay in its run folder.
 
-`--release` makes it a release run: it refuses a checkout with changed or untracked files, or one that isn't a git checkout, so `run.json` names the exact commit that ran. It checks this before creating the run folder, so a refused run leaves nothing behind. The DVC stage `seed-run` always passes it. When `dvc repro` changes `dvc.lock` in an earlier stage, the seed run stops; commit `dvc.lock` and run `dvc repro` again. The stage's two outputs are marked `persist`, because DVC would otherwise delete them before the run, and the deletion alone makes the checkout dirty. Without `--release`, a trial run may start from a dirty checkout, and `run.json` says so: `release` is false and `code.dirty` true.
+`--release` makes it a release run, the only kind that publishes: it refuses a checkout with changed or untracked files, or one that isn't a git checkout, so `run.json` names the exact commit that ran. It checks this before creating the run folder, so a refused run leaves nothing behind. The DVC stage `seed-run` always passes it. When `dvc repro` changes `dvc.lock` in an earlier stage, the seed run stops; commit `dvc.lock` and run `dvc repro` again. The stage's two outputs are marked `persist`, because DVC would otherwise delete them before the run, and the deletion alone makes the checkout dirty. Without `--release`, a trial run may start from a dirty checkout, and its `run.json`, kept in its run folder, says so: `release` is false and `code.dirty` true.
 
 **The scoring sheet** (`evaluation.scoring`) has one row per question, in file order, and these columns:
 
@@ -471,10 +473,25 @@ The retrieval proposal searches each evidence quote in the text of each of the t
 
 The scoring sheet is not a DVC output. DVC would see the hand scores as a changed output and rerun the 50 questions, so it doesn't track the file. A new seed run replaces it with an empty sheet only while it holds no hand scores; once it does, commit or move it first.
 
-**The summary** (`hangar seed summarize`, `evaluation.summary`). Once the sheet is scored, it reads `results/v0/scoring.csv` and `seed-run.jsonl` and writes `results/v0/summary.json`, which is committed with them:
+**The summary** (`hangar seed summarize`, `evaluation.summary`). Once the sheet is scored, it reads `results/v0/scoring.csv` and `seed-run.jsonl` and writes `results/v0/summary.json`, which is committed with them. It first reads `results/v0/run.json`, and refuses results whose run record is missing, has `release` false, or has no commit or a dirty one, so the published scores always come from a release run on a clean commit. The summary holds:
 
 - `scores.retrieval`, `correctness`, `citations`, `behaviour` and `causes`: the number of rows with each value of the rubric, every value listed, zeros included, so later versions compare key by key. A question without evidence counts as `no_evidence` in `retrieval`, never as a hit, partial or miss, so the three add up to the questions with evidence.
 - `scores.answers_without_valid_citation`: the count and the question IDs of the questions that expect `answer` whose answer record holds no valid citation. A question that expects `abstain` or `ask_authority` is left out: the right reply has nothing to cite, and the `behaviour` column already judges it. This comes from the answer records, not from the `citations` column.
 - `config_hash`, and the SHA-256 of the seed questions, the answers and the sheet. There is no time, run ID or commit, so the same files always give the same summary; the run ID is in `run.json`. The summary holds counts and question IDs only, no document text (ADR-0003).
 
 It refuses a sheet that isn't complete and writes nothing then. The error names the file and lists every problem by question: a seed question with no row or with more than one, a row that isn't a seed question, a missing column, an empty cell or a value off the rubric, such as `q-0003: cause is empty` or `q-0001: correctness '3' is not one of 0, 1, 2`. Only `notes` may stay empty, and the `retrieval` cell of a question without evidence must. Spaces around a value are ignored; case is not. The summary is not a DVC stage, since the sheet it reads is scored by hand and is not a DVC output either.
+
+**The release card** (`hangar release-card`, `evaluation.release_card`). At the release, `uv run hangar release-card --date 2026-12-10 --readme README.md` reads `results/v0/summary.json` and `run.json`, prints the release card for the post (#36) and the GitHub release, and rewrites the README results table. No figure is typed by hand. Each field comes from a file or from the command line:
+
+| Field | Source |
+| --- | --- |
+| Version | The package version in `pyproject.toml` |
+| Date | `--date`, the day of the release, since no results file records it |
+| Git tag | `v` followed by the version, the project's tagging rule |
+| Commit, corpus snapshot, configuration hash, models, seed run, tokens, cost, time | `run.json` |
+| Evaluation set | `summary.json`: the number of questions and the SHA-256 of the questions file. The seed set has no version label of its own, so its hash identifies it |
+| Seed set results | `summary.json`: the count of each score on each rubric dimension and of each failure cause, and the answers without a valid citation with their question IDs |
+
+The card holds counts, IDs and hashes only, never question or document text (ADR-0003), and the same files always give the same card. It refuses a run that isn't a release run, a summary and a run from different configurations, and a missing or invalid file, naming the file and the command that writes it.
+
+With `--readme`, the command replaces everything between the README's `<!-- results:start -->` and `<!-- results:end -->` lines with the card's score rows, under the release's tag. A README without exactly one of each, in that order, is refused and left unchanged. Without `--readme`, nothing is written.
