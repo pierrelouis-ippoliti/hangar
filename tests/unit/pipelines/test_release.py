@@ -147,3 +147,9 @@ def test_a_readme_without_its_markers_is_refused_and_left_unchanged(
 def test_markers_out_of_order_twice_or_alone_are_refused(text: str) -> None:
     with pytest.raises(ReleaseCardError, match="needs one"):
         replace_results(text, "table\n", Path("README.md"))
+
+
+def test_the_projects_readme_has_its_results_markers() -> None:
+    readme = ROOT / "README.md"
+
+    replace_results(readme.read_text(), "table\n", readme)
