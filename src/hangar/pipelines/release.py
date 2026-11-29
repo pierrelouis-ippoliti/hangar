@@ -57,8 +57,9 @@ def run_release_card(
 
     Raises:
         ReleaseCardError: If a results file is missing or invalid, the run
-            is not a release run, the summary and the run come from
-            different configurations, or the README lacks its markers.
+            is not a release run, the summary and the run name different
+            seed sets or come from different configurations, or the README
+            lacks its markers.
             Nothing is written then.
     """
     folder = results_dir / config.run.name
