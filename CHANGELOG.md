@@ -10,6 +10,7 @@ Added:
 
 - The tools for writing the seed questions: the question record model, pulled forward from #31; a check of `eval/seed/questions.jsonl` that lists every problem by question, the mix counts included; a corpus test that finds each evidence quote word for word in its passage; and `hangar passage`, which prints the parsed text of a page or section to copy quotes from (#89).
 - `hangar seed run` and its DVC stage: every seed question answered through the answer pipeline, with `results/v0/seed-run.jsonl`, `run.json` and an empty scoring sheet, `results/v0/scoring.csv`, whose retrieval column proposes hit, partial or miss from a search for each evidence quote in the top 5 chunks. An invalid question record stops the run with its question ID and field, `--release` refuses a checkout with changes, and a new run never replaces a sheet scored by hand (#31).
+- `hangar seed summarize`, which turns the scored sheet into `results/v0/summary.json`: the count of each score on each rubric dimension and of each failure cause, and the answers to answerable questions without a valid citation. It refuses an incomplete sheet, listing each missing row or score by question (#33).
 - One uv version for everyone: CI pins uv 0.13.8, and `pyproject.toml` refuses uv older than 0.12.22, so no local uv rewrites `uv.lock` in an older format than Dependabot's. The README names the version and how to install it (#91).
 
 ### 0.0.0a4 · M4 Answering (2026-11-26)

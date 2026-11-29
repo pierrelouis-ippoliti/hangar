@@ -34,7 +34,7 @@ from hangar.pipelines.passage import (
     load_parsed_document,
 )
 from hangar.pipelines.search import format_results, run_search
-from hangar.pipelines.seed import run_seed
+from hangar.pipelines.seed import run_seed, summarize_seed
 from hangar.pipelines.settings import Settings, load_settings
 
 logger = logging.getLogger(__name__)
@@ -179,12 +179,22 @@ def _run(
 
         return 0
 
+    if command == "seed summarize":
+        summarize_seed(config)
+
+        return 0
+
     if command == "passage" and document is not None:
         print(_passage(settings, config, document, location))
 
         return 0
 
-    logger.error("hangar %s is not built yet", command)
+    # argparse checks the command line first, so only a direct call with an
+    # unknown command or a missing argument ends here.
+    logger.error(
+        "hangar %s: the command or its arguments are invalid; see hangar --help",
+        command,
+    )
 
     return 1
 

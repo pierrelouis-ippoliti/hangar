@@ -1,0 +1,5 @@
+question_id,question,retrieval,correctness,citations,behaviour,cause,notes
+q-0001,Example question one?,hit,2,correct,right,OK,
+q-0002,Example question two?,partial,1,partial,right,C1,Made-up scores for tests.
+q-0003,Example question three?,miss,0,wrong,wrong,R1,
+q-0004,Example question four?,,2,none,right,OK,

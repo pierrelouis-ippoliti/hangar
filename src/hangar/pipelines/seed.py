@@ -1,5 +1,5 @@
 """
-The seed run: every seed question answered, and an empty scoring sheet.
+The seed run, every seed question answered, and the summary of its scores.
 
 The run's records go to a new folder of their own, ``<data folder>/runs/<run
 ID>/``, like those of ``hangar ask --record``. Once every question is
@@ -9,18 +9,24 @@ committed results, where they replace those of the previous seed run:
 - ``seed-run.jsonl``: one answer record per question, in file order.
 - ``run.json``: the run record.
 - ``scoring.csv``: the scoring sheet, to score by hand.
+
+Once the sheet is scored, ``summarize_seed`` writes ``summary.json`` next to
+it, with the counts of its scores.
 """
 
 import logging
 import shutil
 from pathlib import Path
 
-from hangar.core.config import PipelineConfig
+from hangar.core.config import PipelineConfig, config_hash
 from hangar.core.errors import HangarError
+from hangar.core.records import AnswerRecord
 from hangar.core.retrieval import ScoredChunk
 from hangar.corpus.manifest import load_snapshot
 from hangar.evaluation.scoring import hand_scored_rows, scoring_sheet
 from hangar.evaluation.seed import load_seed_questions
+from hangar.evaluation.summary import SeedSummary, summarize_scores
+from hangar.files import file_sha256, write_text
 from hangar.generation.llm import LlmClient
 from hangar.generation.prompt import load_prompt_template
 from hangar.observability.recorder import RUN_FILE, FileRunRecorder
@@ -36,12 +42,17 @@ from hangar.retrieval.retriever import Retriever
 SEED_QUESTIONS = Path("eval/seed/questions.jsonl")
 ANSWERS_FILE = "seed-run.jsonl"
 SCORING_FILE = "scoring.csv"
+SUMMARY_FILE = "summary.json"
 
 logger = logging.getLogger(__name__)
 
 
 class ScoresWouldBeLostError(HangarError):
     """A published scoring sheet with hand scores, which a new run must not replace."""
+
+
+class SeedResultsMissingError(HangarError):
+    """A summary asked for before a seed run published its results."""
 
 
 def run_seed(
@@ -197,3 +208,69 @@ def _publish(run_folder: Path, results_folder: Path) -> None:
         SCORING_FILE,
         results_folder,
     )
+
+
+def summarize_seed(
+    config: PipelineConfig,
+    *,
+    questions_path: Path = SEED_QUESTIONS,
+    results_dir: Path = Path("results"),
+) -> None:
+    """
+    Write the summary of the scored sheet of the published seed run.
+
+    The summary goes to ``<results_dir>/<run name>/summary.json``, next to
+    the sheet and the answer records it counts. Nothing is written when the
+    sheet is not completely scored.
+
+    Args:
+        config: The pipeline configuration.
+        questions_path: The seed questions file.
+        results_dir: The folder of committed results.
+
+    Raises:
+        SeedResultsMissingError: If the sheet or the answer records are
+            missing.
+        ConfigError: If the manifest can't be read.
+        SeedQuestionsError: If the seed questions file is missing or is not
+            a complete, valid seed set.
+        IncompleteScoresError: If the sheet lacks a row or a score, or holds
+            a value off the rubric.
+    """
+    results_folder = results_dir / config.run.name
+    sheet = results_folder / SCORING_FILE
+    answers_path = results_folder / ANSWERS_FILE
+
+    for path in (sheet, answers_path):
+        if not path.is_file():
+            raise SeedResultsMissingError(
+                f"{path} is missing; run hangar seed run first"
+            )
+
+    corpus = config.corpus
+    documents = load_snapshot(corpus.manifest, corpus.snapshot)
+    questions = load_seed_questions(questions_path, [d.id for d in documents])
+    answers = _read_answers(answers_path)
+    scores = summarize_scores(sheet, questions, answers)
+
+    summary = SeedSummary(
+        config_hash=config_hash(config),
+        questions_sha256=file_sha256(questions_path),
+        answers_sha256=file_sha256(answers_path),
+        scoring_sha256=file_sha256(sheet),
+        scores=scores,
+    )
+    summary_path = results_folder / SUMMARY_FILE
+    write_text(summary_path, summary.model_dump_json(indent=2))
+    logger.info(
+        "wrote %s: %d questions, %d answers without a valid citation",
+        summary_path,
+        scores.questions,
+        scores.answers_without_valid_citation.count,
+    )
+
+
+def _read_answers(path: Path) -> list[AnswerRecord]:
+    lines = path.read_text(encoding="utf-8").splitlines()
+
+    return [AnswerRecord.model_validate_json(line) for line in lines if line]

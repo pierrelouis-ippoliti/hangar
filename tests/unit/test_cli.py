@@ -10,6 +10,7 @@ import yaml
 
 from hangar.cli import main
 from hangar.core.config import config_hash
+from hangar.pipelines.commands import run_command
 from hangar.pipelines.config import load_pipeline_config
 from tests.fixture_corpus import FixtureCorpus
 
@@ -24,9 +25,6 @@ SETTING_NAMES = [
     "HANGAR_LOG_LEVEL",
 ]
 FAKE_KEY = "fake-mistral-key-0123456789"
-STAGE_COMMANDS = [
-    ["seed", "summarize"],
-]
 
 
 @pytest.fixture(autouse=True)
@@ -73,17 +71,28 @@ def test_a_command_is_required() -> None:
     assert exit_info.value.code == 2
 
 
-@pytest.mark.parametrize("command", STAGE_COMMANDS, ids=" ".join)
-def test_stage_commands_read_the_config_and_say_they_are_not_built_yet(
-    command: list[str], workspace: Path
+def test_seed_summarize_without_a_seed_run_names_the_missing_sheet(
+    workspace: Path,
 ) -> None:
-    assert main([*command, "--config", str(V0_CONFIG)]) == 1
+    assert main(["seed", "summarize", "--config", str(V0_CONFIG)]) == 1
 
     records = log_records(workspace)
-    assert {r["stage"] for r in records} == {" ".join(command)}
-    assert len({r["run_id"] for r in records}) == 1
-    assert any("config hash" in r["message"] for r in records)
-    assert "is not built yet" in records[-1]["message"]
+    assert {r["stage"] for r in records} == {"seed summarize"}
+    assert records[-1]["message"] == (
+        "results/v0/scoring.csv is missing; run hangar seed run first"
+    )
+
+
+def test_a_command_with_invalid_arguments_is_refused_by_name(
+    workspace: Path,
+) -> None:
+    # argparse always gives passage a document; run_command is called
+    # directly to leave it out.
+    assert run_command("passage", V0_CONFIG, document=None) == 1
+
+    assert log_records(workspace)[-1]["message"] == (
+        "hangar passage: the command or its arguments are invalid; see hangar --help"
+    )
 
 
 def test_config_defaults_to_the_v0_pipeline(workspace: Path) -> None:
