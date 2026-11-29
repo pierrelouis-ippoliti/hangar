@@ -55,6 +55,7 @@ def valid_data() -> dict[str, Any]:
             "prompt": "answer-v0",
         },
         "run": {"name": "v0", "seed": 0, "notes": ""},
+        "evaluation": {"seed_set": "s1"},
         "prices": {
             "mistral-small-2603": {
                 "free_tier": {
@@ -95,6 +96,7 @@ def test_valid_data_gives_a_config_with_its_values() -> None:
     assert config.embedding.revision == "5617a9f61b028005a4858fdac845db406aefb181"
     assert config.generation.model == "mistral-small-2603"
     assert config.retrieval.top_k == 5
+    assert config.evaluation.seed_set == "s1"
 
 
 def test_config_cannot_be_changed_after_loading() -> None:
@@ -181,6 +183,20 @@ def test_generation_model_must_have_a_price() -> None:
     assert "prices" in error_info.value.problems[0].message
 
 
+@pytest.mark.parametrize("name", ["", "seed1", "S1", "s1-draft"])
+def test_seed_set_name_is_s_followed_by_a_number(name: str) -> None:
+    data = with_value(valid_data(), ("evaluation", "seed_set"), name)
+
+    assert problem_fields(data) == ["evaluation.seed_set"]
+
+
+def test_missing_seed_set_name_is_reported() -> None:
+    data = valid_data()
+    del data["evaluation"]
+
+    assert problem_fields(data) == ["evaluation"]
+
+
 @pytest.mark.parametrize("field", ["max_empty_page_share", "max_garbled_page_share"])
 def test_parse_check_shares_are_between_0_and_1(field: str) -> None:
     data = valid_data()
@@ -246,6 +262,7 @@ def test_hash_covers_the_resolved_values_so_a_default_matches_its_explicit_value
         (("run", "name"), "v0-rerun"),
         (("run", "seed"), 1),
         (("run", "notes"), "a note"),
+        (("evaluation", "seed_set"), "s2"),
         (
             ("prices", "mistral-small-2603", "list_price", "input_usd_per_million"),
             0.2,

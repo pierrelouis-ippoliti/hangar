@@ -23,6 +23,7 @@ def test_v0_config_loads_with_the_v0_choices() -> None:
     assert config.generation.temperature == 0
     assert config.generation.max_output_tokens == 512
     assert config.generation.prompt == "answer-v0"
+    assert config.evaluation.seed_set == "s1"
 
 
 def test_invalid_value_error_names_the_file_and_the_field(tmp_path: Path) -> None:
