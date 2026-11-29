@@ -15,6 +15,10 @@ Added:
 
 ### Unreleased · M6 Release v0
 
+Added:
+
+- `hangar release-card --date <day>`, which prints the release card from `results/v0/summary.json` and `run.json`: version, date, git tag, commit, corpus snapshot, evaluation set, models, the seed run's tokens, cost and time, and the seed set results. `--readme` rewrites the README results table between its marker lines. Every figure comes from a file, and the card holds counts, IDs and hashes only (#96).
+
 Fixed:
 
 - The DVC stages follow the pipeline configuration: their paths read the snapshot, run name, manifest and prompt from `configs/pipelines/v0.yaml`, and chunk and embed declare the whole snapshot folder, so a new chunk size reruns chunk, embed, index and the seed run instead of writing outside the tracked outputs. Every stage now lists the code, manifest and settings it reads, and a test checks that each stage writes only inside its declared outputs, whatever the configuration (#34).
