@@ -456,6 +456,21 @@ Both tests read a draft kept elsewhere when `SEED_QUESTIONS` names it: `SEED_QUE
 
 The retrieval proposal searches each evidence quote in the text of each of the top 5 chunks, with the whitespace rule above: `hit` when a chunk holds a grade-2 quote, `partial` when chunks hold only grade-1 quotes, `miss` otherwise. A question without evidence gets an empty cell, which stays empty: hit, partial and miss all measure evidence. A quote is searched in one chunk at a time, so a quote cut across two chunks shows as a miss; the scorer then records cause `C1`. Answer records keep no chunk text, so the seed run wraps the retriever in `TextKeepingRetriever`, which keeps the text of each question's chunks in memory for the proposal and writes it nowhere.
 
+**Failure causes.** The `cause` column takes one code from this table, copied from #32. Each cause points at the version expected to fix it, so the v0 post doubles as the case for the roadmap.
+
+| Code | Failure | Fixed in |
+| --- | --- | --- |
+| P1 | Text lost or garbled in parsing: tables, figures, columns | v2 |
+| C1 | Evidence cut across two chunks | v2 |
+| R1 | Right document, but the passage isn't retrieved because of different wording | v3, v5, v6 |
+| R2 | A section, AC or part number isn't matched | v3 |
+| R3 | Wrong authority: an FAA passage for a Transport Canada question, or the reverse | v8 |
+| G1 | Claim not supported by the retrieved text | v7 |
+| G2 | Wrong or missing citation marker | v7 |
+| G3 | Answered a question it should have refused | v7 |
+| G4 | Refused although the evidence was retrieved | v7 |
+| OK | No failure | |
+
 The scoring sheet is not a DVC output. DVC would see the hand scores as a changed output and rerun the 50 questions, so it doesn't track the file. A new seed run replaces it with an empty sheet only while it holds no hand scores; once it does, commit or move it first.
 
 **The summary** (`hangar seed summarize`, `evaluation.summary`). Once the sheet is scored, it reads `results/v0/scoring.csv` and `seed-run.jsonl` and writes `results/v0/summary.json`, which is committed with them. It first reads `results/v0/run.json`, and refuses results whose run record is missing, has `release` false, or has no commit or a dirty one, so the published scores always come from a release run on a clean commit. The summary holds:

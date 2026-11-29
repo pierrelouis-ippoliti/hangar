@@ -22,6 +22,7 @@ Added:
 Fixed:
 
 - The DVC stages follow the pipeline configuration: their paths read the snapshot, run name, manifest and prompt from `configs/pipelines/v0.yaml`, and chunk and embed declare the whole snapshot folder, so a new chunk size reruns chunk, embed, index and the seed run instead of writing outside the tracked outputs. Every stage now lists the code, manifest and settings it reads, and a test checks that each stage writes only inside its declared outputs, whatever the configuration (#34).
+- The data card gives the measured sizes of C1: characters, passages, and empty and garbled pages per document, 3,627 chunks and 1,851,452 tokens. It lists the left-out Standard 571 appendices as a gap. `docs/architecture.md` now holds the failure-cause table of #32 (#98).
 - Only a release run publishes: `hangar seed run` without `--release` keeps its files in its run folder and says so, and `hangar seed summarize` refuses results whose `run.json` is missing, isn't a release run, or has no commit or a dirty one (#97).
 
 Added:
