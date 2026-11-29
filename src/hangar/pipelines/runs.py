@@ -38,6 +38,7 @@ class AnsweringRun:
         code: CodeVersion | None,
         *,
         release: bool = False,
+        seed_set: str | None = None,
         clock: Callable[[], datetime] = _utc_now,
     ) -> None:
         """
@@ -51,6 +52,8 @@ class AnsweringRun:
                 outside a git checkout.
             release: Whether the run produces release results, which must
                 come from a clean commit.
+            seed_set: The name of the seed set the run answers, such as
+                ``s1``, or None for other questions.
             clock: Gives the current time, with its time zone.
 
         Raises:
@@ -65,6 +68,7 @@ class AnsweringRun:
         self._recorder = recorder
         self._code = code
         self._release = release
+        self._seed_set = seed_set
         self._clock = clock
         self._started_at = clock()
         self._answers: list[AnswerRecord] = []
@@ -97,6 +101,7 @@ class AnsweringRun:
             code=self._code,
             release=self._release,
             snapshot=config.corpus.snapshot,
+            seed_set=self._seed_set,
             models=ModelVersions(
                 embedding_model=config.embedding.model,
                 embedding_revision=config.embedding.revision,

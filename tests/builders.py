@@ -248,6 +248,7 @@ def run_record(**changes: Any) -> RunRecord:
         "code": CodeVersion(commit="0123456789" * 4, dirty=False),
         "release": False,
         "snapshot": "c1",
+        "seed_set": "s1",
         "models": ModelVersions(
             embedding_model="BAAI/bge-m3",
             embedding_revision="5617a9f61b028005a4858fdac845db406aefb181",
@@ -381,6 +382,7 @@ def seed_summary(**changes: Any) -> SeedSummary:
     sheet = SEED_FIXTURES / "scoring.csv"
     fields: dict[str, Any] = {
         "config_hash": run_record().config_hash,
+        "seed_set": run_record().seed_set,
         "questions_sha256": file_sha256(SEED_FIXTURES / "questions.jsonl"),
         "answers_sha256": file_sha256(SEED_FIXTURES / "seed-run.jsonl"),
         "scoring_sha256": file_sha256(sheet),

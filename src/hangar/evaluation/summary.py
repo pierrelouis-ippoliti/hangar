@@ -23,7 +23,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import NoReturn
 
-from pydantic import BaseModel, ConfigDict, NonNegativeInt
+from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt
 
 from hangar.core.chunks import Sha256
 from hangar.core.errors import HangarError
@@ -109,6 +109,8 @@ class SeedSummary(SummaryModel):
 
     Attributes:
         config_hash: The hash of the pipeline configuration.
+        seed_set: The name of the seed set, such as ``s1``, from the
+            pipeline configuration.
         questions_sha256: The SHA-256 of the seed questions file.
         answers_sha256: The SHA-256 of ``seed-run.jsonl``.
         scoring_sha256: The SHA-256 of ``scoring.csv``.
@@ -116,6 +118,7 @@ class SeedSummary(SummaryModel):
     """
 
     config_hash: Sha256
+    seed_set: str = Field(min_length=1)
     questions_sha256: Sha256
     answers_sha256: Sha256
     scoring_sha256: Sha256

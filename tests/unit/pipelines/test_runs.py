@@ -28,7 +28,11 @@ def clock(*seconds: float) -> Callable[[], datetime]:
 
 
 def start(
-    folder: Path, code: CodeVersion | None, *, release: bool = False
+    folder: Path,
+    code: CodeVersion | None,
+    *,
+    release: bool = False,
+    seed_set: str | None = None,
 ) -> AnsweringRun:
     return AnsweringRun(
         RUN_ID,
@@ -36,6 +40,7 @@ def start(
         FileRunRecorder(folder / "run", "answers.jsonl"),
         code,
         release=release,
+        seed_set=seed_set,
         clock=clock(0, 90),
     )
 
@@ -93,3 +98,15 @@ def test_finishing_writes_the_run_record_with_its_totals(tmp_path: Path) -> None
     assert record.ended_at == STARTED_AT + timedelta(seconds=90)
     assert record.totals == run_totals(answers)
     assert json.loads((tmp_path / "run" / "run.json").read_text())["run_id"] == RUN_ID
+
+
+def test_a_run_of_the_seed_set_records_the_sets_name(tmp_path: Path) -> None:
+    record = start(tmp_path, CLEAN, seed_set="s1").finish(None)
+
+    assert record.seed_set == "s1"
+
+
+def test_a_run_of_other_questions_records_no_seed_set(tmp_path: Path) -> None:
+    record = start(tmp_path, CLEAN).finish(None)
+
+    assert record.seed_set is None

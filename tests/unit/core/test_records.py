@@ -86,6 +86,7 @@ def test_a_run_record_holds_every_field_of_the_issue() -> None:
         "code",
         "release",
         "snapshot",
+        "seed_set",
         "models",
         "embedding_hardware",
         "started_at",
