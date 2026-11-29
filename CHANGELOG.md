@@ -13,6 +13,12 @@ Added:
 - `hangar seed summarize`, which turns the scored sheet into `results/v0/summary.json`: the count of each score on each rubric dimension and of each failure cause, and the answers to answerable questions without a valid citation. It refuses an incomplete sheet, listing each missing row or score by question (#33).
 - One uv version for everyone: CI pins uv 0.13.8, and `pyproject.toml` refuses uv older than 0.12.22, so no local uv rewrites `uv.lock` in an older format than Dependabot's. The README names the version and how to install it (#91).
 
+### Unreleased · M6 Release v0
+
+Fixed:
+
+- The DVC stages follow the pipeline configuration: their paths read the snapshot, run name, manifest and prompt from `configs/pipelines/v0.yaml`, and chunk and embed declare the whole snapshot folder, so a new chunk size reruns chunk, embed, index and the seed run instead of writing outside the tracked outputs. Every stage now lists the code, manifest and settings it reads, and a test checks that each stage writes only inside its declared outputs, whatever the configuration (#34).
+
 ### 0.0.0a4 · M4 Answering (2026-11-26)
 
 The answering path: `hangar ask` retrieves the top 5 chunks, renders the v0 prompt, asks Mistral Small 4 and prints an answer whose numbered citations name a document and its pages or sections, ending with the study-aid notice. `--record` writes the answer and run records with their cost.

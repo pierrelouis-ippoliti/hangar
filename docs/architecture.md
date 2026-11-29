@@ -132,6 +132,8 @@ Times are in seconds. Retrieval time includes embedding the question. Generation
 
 ## Stages
 
+Each build stage is a DVC stage in `dvc.yaml` that lists the data files, settings and code it reads. Paths that depend on the configuration take their values from `configs/pipelines/v0.yaml` through DVC variables, such as `data/parsed/${corpus.snapshot}` and `results/${run.name}/`. Below the snapshot folder, the code names the chunker and embedder folders (`fixed512`, `bge-m3-dense`) in ways DVC can't compute, so chunk and embed declare the whole snapshot folder as their output. A new chunk size then reruns chunk, embed, index and the seed run, and nothing earlier. A test builds the fixture corpus with a configuration that changes every value naming a folder, and checks each stage writes only inside its declared outputs.
+
 ### Fetch
 
 `hangar fetch` makes sure every active document of the snapshot is in `<data folder>/raw`, with the SHA-256 the manifest gives. It downloads only from the manifest's URLs.
@@ -149,7 +151,7 @@ The downloader is an interface with two versions:
   - It refuses any file larger than 1 GB once decoded. The largest C1 file is 215 MB.
 - **`LocalCopyDownloader`:** copies local files instead, so tests never touch the network.
 
-The `fetch` DVC stage depends on `corpus/manifest.yaml` and on the `corpus` section of the pipeline file. Its output, `data/raw`, has `cache: false`, because the documents are not Hangar's to store, and `persist: true`, so DVC doesn't delete the files before a rerun and fetch can skip them.
+The `fetch` DVC stage depends on the manifest, the corpus code and the `corpus` section of the pipeline file. Its output, `data/raw`, has `cache: false`, because the documents are not Hangar's to store, and `persist: true`, so DVC doesn't delete the files before a rerun and fetch can skip them.
 
 ### Parse
 
@@ -223,7 +225,7 @@ The chunk stage splits each canonical text into chunks of at most 512 tokens, wi
 
 The folder is written next to the old one, then replaces it whole (`files.replace_folder`). On C1, the stage takes about 6 seconds and gives 3,627 chunks and 1,851,452 tokens from 18 documents.
 
-The `chunk` DVC stage depends on `data/parsed/c1`, the chunk model and the chunking code, and on `corpus.snapshot`, `chunking`, `embedding.model` and `embedding.revision`: a new embedder means a new tokenizer. Its output has `cache: false`, because the chunks hold the documents' text.
+The `chunk` DVC stage depends on `data/parsed/<snapshot>`, the chunk model and the chunking code, and on `corpus.snapshot`, `chunking`, `embedding.model` and `embedding.revision`: a new embedder means a new tokenizer. Its output, `data/chunks/<snapshot>`, has `cache: false`, because the chunks hold the documents' text.
 
 ### Embed
 
@@ -245,7 +247,7 @@ The embed stage turns each chunk into one vector with the dense output of BGE-M3
 
 The folder replaces the old one whole, like the other stages' outputs. On C1, the stage took 25 minutes on the laptop's NVIDIA T600 (4 GB) for the 3,627 chunks, with GPU memory at about 2.5 GiB for batch 16, and writes a 15.6 MB file. On the CPU, it would take about an hour.
 
-The `embed` DVC stage depends on the chunks file, the vector models, the embedding code and the `embedding` settings. Unlike the other stages, its output uses DVC's cache: the vectors hold no document text, and they are slow to rebuild.
+The `embed` DVC stage depends on `data/chunks/<snapshot>`, the vector models, the embedding code, and the `corpus.snapshot`, `chunking` and `embedding` settings. Unlike the other stages, its output, `data/vectors/<snapshot>`, uses DVC's cache: the vectors hold no document text, and they are slow to rebuild.
 
 **Running it on a notebook GPU.** The stage reads only the chunks file and writes only the vectors folder, so it can run on a borrowed GPU, such as a Kaggle or Modal notebook, while the other stages stay on the laptop:
 
@@ -290,7 +292,7 @@ The index stage loads the chunks and their vectors into one Qdrant collection, w
 
 On C1, Qdrant builds the 3,627 points in about a second.
 
-The `index` DVC stage depends on the chunks file, the vectors folder, the indexing code, and the `index` and `run.name` settings. The collection lives in a Docker volume that DVC can't see, so the stage has `always_changed: true`: every `dvc repro` rebuilds it, and a wiped volume comes back. The manifest is the same on every run with the same inputs, so later stages don't rerun. It is in git, so DVC doesn't cache it. The stage needs Qdrant running (`make qdrant-up`).
+The `index` DVC stage depends on the chunks and vectors of the snapshot, the indexing code, and the `corpus.snapshot`, `chunking`, `embedding`, `index` and `run.name` settings. The collection lives in a Docker volume that DVC can't see, so the stage has `always_changed: true`: every `dvc repro` rebuilds it, and a wiped volume comes back. The manifest is the same on every run with the same inputs, so later stages don't rerun. It is in git, so DVC doesn't cache it. The stage needs Qdrant running (`make qdrant-up`).
 
 ### Retrieve
 
