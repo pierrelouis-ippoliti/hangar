@@ -2,6 +2,7 @@ import math
 
 import pytest
 
+from hangar.core.provenance import Hardware
 from hangar.embedding.embedder import HashEmbedder
 
 
@@ -48,3 +49,7 @@ def test_the_hash_embedder_names_itself() -> None:
     embedder = HashEmbedder(dimension=8)
 
     assert (embedder.model_id, embedder.revision) == ("hash", "1")
+
+
+def test_the_hash_embedder_reports_the_cpu_and_no_gpu() -> None:
+    assert HashEmbedder().hardware == Hardware(device="cpu", gpu=None)

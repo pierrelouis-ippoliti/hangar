@@ -83,7 +83,7 @@ def test_seed_summarize_without_a_seed_run_names_the_missing_sheet(
     records = log_records(workspace)
     assert {r["stage"] for r in records} == {"seed summarize"}
     assert records[-1]["message"] == (
-        "results/v0/scoring.csv is missing; run hangar seed run first"
+        "results/v0/scoring.csv is missing; run hangar seed run --release first"
     )
 
 

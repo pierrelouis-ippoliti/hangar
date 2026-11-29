@@ -88,7 +88,10 @@ def build_parser() -> argparse.ArgumentParser:
             command.add_argument(
                 "--release",
                 action="store_true",
-                help="refuse to run unless the checkout is a clean commit",
+                help=(
+                    "publish the results to results/<run name>/; refuses to "
+                    "run unless the checkout is a clean commit"
+                ),
             )
 
     return parser

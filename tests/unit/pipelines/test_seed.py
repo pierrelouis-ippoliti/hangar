@@ -1,17 +1,22 @@
 import csv
+import logging
 import shutil
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from hangar.core.errors import ConfigError
+from hangar.core.provenance import CodeVersion
 from hangar.core.records import AnswerRecord, RunRecord
 from hangar.evaluation.seed import SeedQuestionsError
 from hangar.evaluation.summary import IncompleteScoresError, SeedSummary
 from hangar.files import file_sha256
 from hangar.generation.llm import FakeLlmClient
+from hangar.pipelines.provenance import code_version
 from hangar.pipelines.runs import ReleaseError
 from hangar.pipelines.seed import (
+    NotAReleaseRunError,
     ScoresWouldBeLostError,
     SeedResultsMissingError,
     run_seed,
@@ -23,6 +28,7 @@ from tests.fixture_corpus import ROOT, FixtureCorpus
 
 OTHER_RUN_ID = "20261125T130000Z-1a2b3c4d"
 SEED_FILES = ("seed-run.jsonl", "run.json", "scoring.csv")
+CLEAN = CodeVersion(commit="0123456789" * 4, dirty=False)
 
 # The default evidence quote of the question builders, so every answerable
 # question finds its grade-2 quote in the first chunk.
@@ -33,9 +39,11 @@ RETRIEVER = FixedRetriever(
 
 @pytest.fixture
 def workspace(fixture_corpus: FixtureCorpus, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A temporary folder with a complete, made-up seed set."""
-    # From the repository root, the seed run finds prompts/ and the git commit.
+    """A temporary folder with a complete, made-up seed set, in a clean checkout."""
+    # From the repository root, the seed run finds prompts/. The checkout
+    # being worked on is often dirty, so its code version is replaced.
     monkeypatch.chdir(ROOT)
+    monkeypatch.setattr("hangar.pipelines.seed.code_version", lambda _: CLEAN)
     monkeypatch.delenv("MISTRAL_API_KEY", raising=False)
     (fixture_corpus.folder / "questions.jsonl").write_text(jsonl(*seed_set_fields()))
 
@@ -46,7 +54,7 @@ def seed(
     fixture_corpus: FixtureCorpus,
     run_id: str = RUN_ID,
     *,
-    release: bool = False,
+    release: bool = True,
 ) -> Path:
     results = fixture_corpus.folder / "results"
     run_seed(
@@ -84,7 +92,10 @@ def test_every_question_is_answered_in_order_into_the_results_folder(
     assert [a.question_id for a in answers] == [f"q-{n:04d}" for n in range(1, 51)]
     assert {a.run_id for a in answers} == {run.run_id} == {RUN_ID}
     assert run.totals.answers == 50
-    assert run.release is False
+    assert run.release is True
+    assert run.code == CLEAN
+    # The fixed retriever has no embedding model.
+    assert run.embedding_hardware is None
 
 
 def test_the_scoring_sheet_has_a_row_per_question_and_proposes_retrieval(
@@ -106,6 +117,31 @@ def test_the_run_folder_keeps_the_same_files(
     run_folder = fixture_corpus.data_dir / "runs" / RUN_ID
     for name in SEED_FILES:
         assert (run_folder / name).read_bytes() == (results / name).read_bytes()
+
+
+def test_a_run_without_release_keeps_its_files_in_its_run_folder(
+    fixture_corpus: FixtureCorpus, workspace: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO, logger="hangar.pipelines.seed")
+
+    seed(fixture_corpus, release=False)
+
+    run_folder = fixture_corpus.data_dir / "runs" / RUN_ID
+    assert all((run_folder / name).is_file() for name in SEED_FILES)
+    assert not (workspace / "results").exists()
+    assert f"not a release run, so its files stay in {run_folder}" in caplog.text
+
+
+def test_a_run_without_release_leaves_a_scored_sheet_alone(
+    fixture_corpus: FixtureCorpus, workspace: Path
+) -> None:
+    results = seed(fixture_corpus)
+    score_every_row(results)
+    before = {name: (results / name).read_bytes() for name in SEED_FILES}
+
+    seed(fixture_corpus, OTHER_RUN_ID, release=False)
+
+    assert {name: (results / name).read_bytes() for name in SEED_FILES} == before
 
 
 def test_a_new_run_replaces_the_published_files(
@@ -167,6 +203,7 @@ def test_a_release_run_outside_a_git_checkout_writes_nothing(
     # The temporary folder is not a git checkout, so the commit is unknown.
     shutil.copytree(ROOT / "prompts", workspace / "prompts")
     monkeypatch.chdir(workspace)
+    monkeypatch.setattr("hangar.pipelines.seed.code_version", code_version)
 
     with pytest.raises(ReleaseError, match="not a git checkout"):
         seed(fixture_corpus, release=True)
@@ -263,3 +300,45 @@ def test_a_summary_without_seed_results_names_the_missing_file(
 
     with pytest.raises(SeedResultsMissingError, match=f"{sheet} is missing"):
         summarize(fixture_corpus)
+
+
+def test_a_summary_without_a_run_record_names_the_missing_file(
+    fixture_corpus: FixtureCorpus, workspace: Path
+) -> None:
+    results = seed(fixture_corpus)
+    score_every_row(results)
+    (results / "run.json").unlink()
+
+    with pytest.raises(SeedResultsMissingError, match=f"{results / 'run.json'} is"):
+        summarize(fixture_corpus)
+
+    assert not (results / "summary.json").exists()
+
+
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        ({"release": False}, "not a release run"),
+        ({"code": CLEAN.model_copy(update={"dirty": True})}, "dirty checkout"),
+        ({"code": None}, "no known commit"),
+    ],
+)
+def test_a_summary_of_results_not_from_a_clean_release_run_is_refused(
+    fixture_corpus: FixtureCorpus,
+    workspace: Path,
+    change: dict[str, Any],
+    reason: str,
+) -> None:
+    results = seed(fixture_corpus)
+    score_every_row(results)
+    run_file = results / "run.json"
+    run = RunRecord.model_validate_json(run_file.read_text())
+    run_file.write_text(run.model_copy(update=change).model_dump_json())
+
+    with pytest.raises(NotAReleaseRunError) as error:
+        summarize(fixture_corpus)
+
+    assert str(run_file) in str(error.value)
+    assert reason in str(error.value)
+    assert "hangar seed run --release" in str(error.value)
+    assert not (results / "summary.json").exists()

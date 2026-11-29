@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from hangar.core.config import config_hash
-from hangar.core.provenance import CodeVersion
+from hangar.core.provenance import CodeVersion, Hardware
 from hangar.core.records import AnswerRecord, run_totals
 from hangar.observability.recorder import FileRunRecorder
 from hangar.pipelines.config import load_pipeline_config
@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[3]
 CONFIG = load_pipeline_config(ROOT / "configs" / "pipelines" / "v0.yaml")
 CLEAN = CodeVersion(commit="0123456789" * 4, dirty=False)
 DIRTY = CodeVersion(commit="0123456789" * 4, dirty=True)
+GPU = Hardware(device="cuda:0", gpu="NVIDIA T600 Laptop GPU")
 
 
 def clock(*seconds: float) -> Callable[[], datetime]:
@@ -50,14 +51,14 @@ def test_a_release_run_outside_a_git_checkout_fails(tmp_path: Path) -> None:
 
 
 def test_a_release_run_on_a_clean_tree_records_its_commit(tmp_path: Path) -> None:
-    record = start(tmp_path, CLEAN, release=True).finish()
+    record = start(tmp_path, CLEAN, release=True).finish(None)
 
     assert record.code == CLEAN
     assert record.release
 
 
 def test_a_run_that_is_not_a_release_may_have_changes(tmp_path: Path) -> None:
-    record = start(tmp_path, DIRTY).finish()
+    record = start(tmp_path, DIRTY).finish(None)
 
     assert record.code == DIRTY
     assert not record.release
@@ -79,7 +80,7 @@ def test_finishing_writes_the_run_record_with_its_totals(tmp_path: Path) -> None
     for answer in answers:
         run.record_answer(answer)
 
-    record = run.finish()
+    record = run.finish(GPU)
 
     assert record.run_id == RUN_ID
     assert record.config_hash == config_hash(CONFIG)
@@ -87,6 +88,7 @@ def test_finishing_writes_the_run_record_with_its_totals(tmp_path: Path) -> None
     assert record.models.embedding_model == "BAAI/bge-m3"
     assert record.models.embedding_revision == CONFIG.embedding.revision
     assert record.models.generation_model == "mistral-small-2603"
+    assert record.embedding_hardware == GPU
     assert record.started_at == STARTED_AT
     assert record.ended_at == STARTED_AT + timedelta(seconds=90)
     assert record.totals == run_totals(answers)

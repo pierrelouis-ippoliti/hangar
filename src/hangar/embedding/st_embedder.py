@@ -10,9 +10,11 @@ import os
 from collections.abc import Sequence
 
 import numpy as np
+import torch
 from sentence_transformers import SentenceTransformer
 
 from hangar.core.config import EmbeddingConfig
+from hangar.core.provenance import Hardware
 from hangar.embedding.embedder import EmbedError
 
 
@@ -25,6 +27,8 @@ class SentenceTransformerEmbedder:
         revision: The model's commit hash.
         dimension: How many values each vector has, 1,024 for BGE-M3.
         normalized: Whether the vectors are scaled to unit length.
+        hardware: The device the loaded model is on, and the GPU's name on
+            CUDA.
     """
 
     def __init__(self, config: EmbeddingConfig, device: str) -> None:
@@ -57,6 +61,7 @@ class SentenceTransformerEmbedder:
         self.revision = config.revision
         self.dimension = dimension
         self.normalized = config.normalize
+        self.hardware = device_hardware(self._model.device)
         self._batch_size = config.batch_size
 
     def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
@@ -98,6 +103,21 @@ class SentenceTransformerEmbedder:
         )
 
         return _as_lists(vectors)[0]
+
+
+def device_hardware(device: torch.device) -> Hardware:
+    """
+    Describe the hardware behind a torch device.
+
+    Args:
+        device: The device a model is on, such as ``cuda:0``.
+
+    Returns:
+        The device's name, with the GPU's name when it is a CUDA device.
+    """
+    gpu = torch.cuda.get_device_name(device) if device.type == "cuda" else None
+
+    return Hardware(device=str(device), gpu=gpu)
 
 
 def _as_lists(vectors: object) -> list[list[float]]:
