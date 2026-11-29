@@ -20,6 +20,10 @@ Fixed:
 - The DVC stages follow the pipeline configuration: their paths read the snapshot, run name, manifest and prompt from `configs/pipelines/v0.yaml`, and chunk and embed declare the whole snapshot folder, so a new chunk size reruns chunk, embed, index and the seed run instead of writing outside the tracked outputs. Every stage now lists the code, manifest and settings it reads, and a test checks that each stage writes only inside its declared outputs, whatever the configuration (#34).
 - Only a release run publishes: `hangar seed run` without `--release` keeps its files in its run folder and says so, and `hangar seed summarize` refuses results whose `run.json` is missing, isn't a release run, or has no commit or a dirty one (#97).
 
+Added:
+
+- The run record keeps the hardware the embedding model ran on, as `embedding_hardware`: the torch device, such as `cuda:0`, and the GPU's name on CUDA. The embedder reports it at run time (#97).
+
 ### 0.0.0a4 · M4 Answering (2026-11-26)
 
 The answering path: `hangar ask` retrieves the top 5 chunks, renders the v0 prompt, asks Mistral Small 4 and prints an answer whose numbered citations name a document and its pages or sections, ending with the study-aid notice. `--record` writes the answer and run records with their cost.

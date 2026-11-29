@@ -15,7 +15,7 @@ from hangar.core.completions import Completion
 from hangar.core.corpus import DocumentSpec
 from hangar.core.costs import Cost
 from hangar.core.parsed import PageLocation, SectionLocation
-from hangar.core.provenance import CodeVersion
+from hangar.core.provenance import CodeVersion, Hardware
 from hangar.core.records import (
     AnswerRecord,
     ModelVersions,
@@ -246,6 +246,7 @@ def run_record(**changes: Any) -> RunRecord:
             embedding_revision="5617a9f61b028005a4858fdac845db406aefb181",
             generation_model="mistral-small-2603",
         ),
+        "embedding_hardware": Hardware(device="cuda:0", gpu="NVIDIA T600 Laptop GPU"),
         "started_at": STARTED_AT,
         "ended_at": STARTED_AT + datetime.timedelta(seconds=90),
         "totals": run_totals([answer_record()]),

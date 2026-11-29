@@ -94,6 +94,8 @@ def test_every_question_is_answered_in_order_into_the_results_folder(
     assert run.totals.answers == 50
     assert run.release is True
     assert run.code == CLEAN
+    # The fixed retriever has no embedding model.
+    assert run.embedding_hardware is None
 
 
 def test_the_scoring_sheet_has_a_row_per_question_and_proposes_retrieval(

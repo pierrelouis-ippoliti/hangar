@@ -82,7 +82,7 @@ def run_ask(
 
     if run is not None:
         run.record_answer(answer)
-        run.finish()
+        run.finish(retriever.embedding_hardware)
 
     return format_answer(answer, documents, corpus.snapshot)
 

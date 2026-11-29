@@ -22,7 +22,7 @@ from hangar.chunking.tokens import WhitespaceCounter
 from hangar.core.chunks import Chunk, chunker_id
 from hangar.core.config import PipelineConfig, config_hash
 from hangar.core.parsed import ParsedFile
-from hangar.core.provenance import CodeVersion
+from hangar.core.provenance import CodeVersion, Hardware
 from hangar.core.records import AnswerRecord, RunRecord
 from hangar.core.vectors import embedder_id
 from hangar.embedding.embedder import HashEmbedder
@@ -275,6 +275,8 @@ def test_the_run_record_carries_the_provenance(answered: Answered) -> None:
     assert run.code is not None
     assert len(run.code.commit) == 40
     assert isinstance(run.code.dirty, bool)
+    # The built corpus is searched with the hash embedder.
+    assert run.embedding_hardware == Hardware(device="cpu", gpu=None)
     assert run.totals.answers == 1
 
 
@@ -289,6 +291,7 @@ def test_the_seed_run_answers_every_question_and_proposes_retrieval(
         rows = list(csv.DictReader(sheet))
 
     assert len(answers) == run.totals.answers == len(rows) == 50
+    assert run.embedding_hardware == Hardware(device="cpu", gpu=None)
     assert rows[0]["retrieval"] == "hit"
     assert {row["retrieval"] for row in rows[:45]} <= {"hit", "partial", "miss"}
     assert {row["retrieval"] for row in rows[45:]} == {""}

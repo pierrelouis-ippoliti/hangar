@@ -2,6 +2,7 @@
 The dense retriever: the question's vector, searched in the vector index.
 """
 
+from hangar.core.provenance import Hardware
 from hangar.core.retrieval import ScoredChunk
 from hangar.embedding.embedder import Embedder
 from hangar.indexing.index import VectorIndex
@@ -13,6 +14,7 @@ class DenseRetriever:
 
     Attributes:
         id: Always ``dense``.
+        embedding_hardware: Where the embedder runs.
     """
 
     def __init__(self, embedder: Embedder, index: VectorIndex, top_k: int) -> None:
@@ -27,6 +29,7 @@ class DenseRetriever:
                 configuration.
         """
         self.id = "dense"
+        self.embedding_hardware: Hardware | None = embedder.hardware
         self._embedder = embedder
         self._index = index
         self._top_k = top_k

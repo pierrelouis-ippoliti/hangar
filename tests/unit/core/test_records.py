@@ -87,6 +87,7 @@ def test_a_run_record_holds_every_field_of_the_issue() -> None:
         "release",
         "snapshot",
         "models",
+        "embedding_hardware",
         "started_at",
         "ended_at",
         "totals",
@@ -97,6 +98,7 @@ def test_a_run_record_holds_every_field_of_the_issue() -> None:
         "embedding_revision",
         "generation_model",
     }
+    assert set(written["embedding_hardware"]) == {"device", "gpu"}
     assert set(written["totals"]) == {
         "answers",
         "input_tokens",
@@ -115,6 +117,12 @@ def test_a_run_record_reads_back_from_its_json() -> None:
 
 def test_a_run_outside_a_git_checkout_has_no_code_version() -> None:
     assert run_record(code=None).code is None
+
+
+def test_a_run_record_may_have_no_embedding_hardware() -> None:
+    record = run_record(embedding_hardware=None)
+
+    assert RunRecord.model_validate_json(record.model_dump_json()) == record
 
 
 def test_a_run_cannot_end_before_it_starts() -> None:

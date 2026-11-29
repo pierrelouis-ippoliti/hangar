@@ -141,7 +141,7 @@ def run_seed(
         run.record_answer(pipeline.answer(question.question, run_id, question.id))
         retrieved[question.id] = keeper.texts[question.question]
 
-    run.finish()
+    run.finish(keeper.embedding_hardware)
     sheet = scoring_sheet(questions, retrieved)
     (run_folder / SCORING_FILE).write_text(sheet, encoding="utf-8")
     results_folder = results_dir / config.run.name
@@ -169,6 +169,7 @@ class TextKeepingRetriever:
 
     Attributes:
         id: The ID of the retriever it passes questions to.
+        embedding_hardware: Where that retriever's embedding model runs.
         texts: The text of each chunk found, best first, keyed by question.
     """
 
@@ -180,6 +181,7 @@ class TextKeepingRetriever:
             retriever: The retriever that finds the chunks.
         """
         self.id = retriever.id
+        self.embedding_hardware = retriever.embedding_hardware
         self.texts: dict[str, list[str]] = {}
         self._retriever = retriever
 
