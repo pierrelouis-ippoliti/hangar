@@ -114,7 +114,7 @@ The Mistral API key is replaced by `[REDACTED]` before any record is written, in
 The language model's output can vary even at temperature 0, so every answer is stored rather than assumed reproducible. An answering run, such as `hangar ask` or `hangar seed run`, keeps two kinds of record, both defined in `core.records`:
 
 - **Answer record**, one per question: the run ID, the seed question's ID (none for `hangar ask`), the question, a reference to each retrieved chunk (its ID, score, document ID and pages or sections, never its text), the prompt version, the completion with its token counts, the citations (invalid ones included), the retrieval and generation times, and the cost.
-- **Run record**, one per run: the run ID, the configuration hash, the git commit and dirty flag (none outside a git checkout), whether it was a release run, the snapshot, the embedding model and its revision, the language model's dated ID, the embedding hardware, the start and end times, and the totals over its answers: the number of answers, the input and output tokens, the cost, and the retrieval and generation times.
+- **Run record**, one per run: the run ID, the configuration hash, the git commit and dirty flag (none outside a git checkout), whether it was a release run, the snapshot, the name of the seed set it answered (none for `hangar ask`), the embedding model and its revision, the language model's dated ID, the embedding hardware, the start and end times, and the totals over its answers: the number of answers, the input and output tokens, the cost, and the retrieval and generation times.
 
 An answer cut off at the output token limit shows in its record as `completion.finish_reason` set to `length`, instead of `stop`.
 
@@ -411,6 +411,8 @@ The attribution follows each source's terms in [`NOTICE.md`](../NOTICE.md), as [
 
 The seed set is 50 questions written by hand in `eval/seed/questions.jsonl`, one JSON record per line, committed before Hangar answers any of them (#30). The seed run answers them and writes a scoring sheet, which is scored by hand (#32), and `hangar seed summarize` counts the scores.
 
+**Naming the seed set.** The version of the questions file has a name, `s1` for v0, kept in the pipeline file as `evaluation.seed_set`. It is part of the configuration hash, like everything else that says what runs. The seed run writes it into `run.json`, `hangar seed summarize` into `summary.json`, and the release card shows it with the file's SHA-256, such as `seed set s1, 50 questions, SHA-256 c20b144d5e85`. The name is `s` followed by a number. Whenever `eval/seed/questions.jsonl` changes after a seed run, give the set the next name (`s2`, then `s3`) in the same commit, so a name never stands for two different files. The SHA-256 remains the exact identity; the name is what a reader quotes. Because the name is in the pipeline file, changing it changes the configuration hash, but among the stages DVC reruns only the seed run, the one that lists `evaluation` among its parameters (index runs on every repro anyway).
+
 **The question record** (`core.questions.QuestionRecord`) holds the fields of #30: `id` (`q-0001` to `q-0050`), `question`, `type`, `authority` (`FAA`, `TC`, `both`, or `none` for an unanswerable question), `expected` (`answer`, `abstain`, or `ask_authority` to ask which authority applies), `evidence`, `reference_answer` (a list of key facts), `origin` (`human`), `author`, `created` (a date such as `2026-11-27`) and `notes`. Each evidence item holds:
 
 - `document_id`: a document of the snapshot, such as `faa-h-8083-30b`.
@@ -477,7 +479,7 @@ The scoring sheet is not a DVC output. DVC would see the hand scores as a change
 
 - `scores.retrieval`, `correctness`, `citations`, `behaviour` and `causes`: the number of rows with each value of the rubric, every value listed, zeros included, so later versions compare key by key. A question without evidence counts as `no_evidence` in `retrieval`, never as a hit, partial or miss, so the three add up to the questions with evidence.
 - `scores.answers_without_valid_citation`: the count and the question IDs of the questions that expect `answer` whose answer record holds no valid citation. A question that expects `abstain` or `ask_authority` is left out: the right reply has nothing to cite, and the `behaviour` column already judges it. This comes from the answer records, not from the `citations` column.
-- `config_hash`, and the SHA-256 of the seed questions, the answers and the sheet. There is no time, run ID or commit, so the same files always give the same summary; the run ID is in `run.json`. The summary holds counts and question IDs only, no document text (ADR-0003).
+- `config_hash`, `seed_set` (the set's name, from the pipeline file), and the SHA-256 of the seed questions, the answers and the sheet. There is no time, run ID or commit, so the same files always give the same summary; the run ID is in `run.json`. The summary holds counts and question IDs only, no document text (ADR-0003).
 
 It refuses a sheet that isn't complete and writes nothing then. The error names the file and lists every problem by question: a seed question with no row or with more than one, a row that isn't a seed question, a missing column, an empty cell or a value off the rubric, such as `q-0003: cause is empty` or `q-0001: correctness '3' is not one of 0, 1, 2`. Only `notes` may stay empty, and the `retrieval` cell of a question without evidence must. Spaces around a value are ignored; case is not. The summary is not a DVC stage, since the sheet it reads is scored by hand and is not a DVC output either.
 
@@ -489,9 +491,10 @@ It refuses a sheet that isn't complete and writes nothing then. The error names 
 | Date | `--date`, the day of the release, since no results file records it |
 | Git tag | `v` followed by the version, the project's tagging rule |
 | Commit, corpus snapshot, configuration hash, models, seed run, tokens, cost, time | `run.json` |
-| Evaluation set | `summary.json`: the number of questions and the SHA-256 of the questions file. The seed set has no version label of its own, so its hash identifies it |
+| Evaluation set | `summary.json`: the seed set's name, the number of questions and the SHA-256 of the questions file |
+| Hardware | `run.json`: `embedding_hardware`, where the seed run embedded the questions, such as `cuda:0` (NVIDIA T600 Laptop GPU), or "not recorded". The card says that the chunk vectors' hardware is not recorded, since the embed stage records none |
 | Seed set results | `summary.json`: the count of each score on each rubric dimension and of each failure cause, and the answers without a valid citation with their question IDs |
 
-The card holds counts, IDs and hashes only, never question or document text (ADR-0003), and the same files always give the same card. It refuses a run that isn't a release run, a summary and a run from different configurations, and a missing or invalid file, naming the file and the command that writes it.
+The card holds counts, IDs and hashes only, never question or document text (ADR-0003), and the same files always give the same card. It refuses a run that isn't a release run, a summary and a run that name different seed sets or come from different configurations, and a missing or invalid file, naming the file and the command that writes it.
 
 With `--readme`, the command replaces everything between the README's `<!-- results:start -->` and `<!-- results:end -->` lines with the card's score rows, under the release's tag. A README without exactly one of each, in that order, is refused and left unchanged. Without `--readme`, nothing is written.
