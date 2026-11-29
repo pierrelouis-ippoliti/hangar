@@ -11,7 +11,7 @@ same Markdown.
 from datetime import date
 
 from hangar.core.errors import HangarError
-from hangar.core.provenance import CodeVersion
+from hangar.core.provenance import CodeVersion, Hardware
 from hangar.core.records import RunRecord
 from hangar.evaluation.summary import CitationGap, ScoreCounts, SeedSummary
 
@@ -142,6 +142,7 @@ def _fact_rows(
             f"`{models.embedding_model}` at `{models.embedding_revision[:SHORT_HASH]}`",
         ),
         ("Language model", f"`{models.generation_model}`"),
+        ("Hardware", _hardware(run.embedding_hardware)),
         ("Seed run", f"`{run.run_id}`, {totals.answers} answers"),
         ("Tokens", f"{totals.input_tokens:,} in, {totals.output_tokens:,} out"),
         (
@@ -157,6 +158,19 @@ def _fact_rows(
     ]
 
     return [f"| {name} | {value} |" for name, value in facts]
+
+
+def _hardware(hardware: Hardware | None) -> str:
+    # The run record holds where the seed run embedded the questions. The
+    # embed stage, which may run elsewhere, records nothing.
+    chunk_vectors = "the chunk vectors' hardware is not recorded"
+
+    if hardware is None:
+        return f"Not recorded for the questions; {chunk_vectors}"
+
+    gpu = f" ({hardware.gpu})" if hardware.gpu else ""
+
+    return f"Questions embedded on `{hardware.device}`{gpu}; {chunk_vectors}"
 
 
 def _score_rows(scores: ScoreCounts) -> list[str]:

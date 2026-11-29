@@ -2,6 +2,7 @@ import datetime
 
 import pytest
 
+from hangar.core.provenance import Hardware
 from hangar.core.records import RunRecord, run_totals
 from hangar.evaluation.release_card import (
     ReleaseCardError,
@@ -49,6 +50,36 @@ def test_the_card_gives_the_facts_of_the_release_from_its_files() -> None:
     assert f"| Configuration hash | `{run.config_hash[:12]}` |" in lines
     assert "| Embedding model | `BAAI/bge-m3` at `5617a9f61b02` |" in lines
     assert "| Language model | `mistral-small-2603` |" in lines
+
+
+CHUNK_VECTORS = "the chunk vectors' hardware is not recorded"
+
+
+@pytest.mark.parametrize(
+    ("hardware", "value"),
+    [
+        (
+            Hardware(device="cuda:0", gpu="NVIDIA T600 Laptop GPU"),
+            f"Questions embedded on `cuda:0` (NVIDIA T600 Laptop GPU); {CHUNK_VECTORS}",
+        ),
+        (
+            Hardware(device="cpu", gpu=None),
+            f"Questions embedded on `cpu`; {CHUNK_VECTORS}",
+        ),
+        (None, f"Not recorded for the questions; {CHUNK_VECTORS}"),
+    ],
+)
+def test_the_card_says_where_the_seed_run_embedded_the_questions(
+    hardware: Hardware | None, value: str
+) -> None:
+    rendered = release_card(
+        seed_summary(),
+        release_run(embedding_hardware=hardware),
+        version="0.0.0",
+        release_date=RELEASE_DATE,
+    )
+
+    assert f"| Hardware | {value} |" in rendered.splitlines()
 
 
 def test_the_card_gives_the_seed_runs_totals() -> None:
