@@ -7,6 +7,19 @@ stages:
       hash: md5
       md5: fc085981bad96d34af4e3a6e029706e1
       size: 18685
+    - path: src/hangar/core/corpus.py
+      hash: md5
+      md5: 4f2f8a759a1f2f2893d9572163d8b68c
+      size: 7490
+    - path: src/hangar/corpus
+      hash: md5
+      md5: d26b4544b7482f22738b6f5568318a0a.dir
+      size: 15314
+      nfiles: 4
+    - path: src/hangar/pipelines/fetch.py
+      hash: md5
+      md5: 6cfe31f0cdabc3697ca3f9eb3b89cdd0
+      size: 2104
     params:
       configs/pipelines/v0.yaml:
         corpus:
@@ -32,13 +45,17 @@ stages:
       nfiles: 18
     - path: src/hangar/core/parsed.py
       hash: md5
-      md5: f23aad543fe0a0e314df96eeeea737ba
-      size: 9367
+      md5: 23e87fde6cab15ca9bade4ee4effe810
+      size: 10075
     - path: src/hangar/parsing
       hash: md5
       md5: 5897e4080e174ec327421ec1d49579e7.dir
       size: 33376
       nfiles: 9
+    - path: src/hangar/pipelines/parse.py
+      hash: md5
+      md5: db0a10bcb91ca08362babfb79be288bc
+      size: 4206
     params:
       configs/pipelines/v0.yaml:
         corpus:
@@ -89,8 +106,12 @@ stages:
       nfiles: 5
     - path: src/hangar/core/chunks.py
       hash: md5
-      md5: 0d16e6356cd8c7a581544226d7330fa1
-      size: 5971
+      md5: 0d67a925c58f21edde53065ddf8251bd
+      size: 7208
+    - path: src/hangar/pipelines/chunk.py
+      hash: md5
+      md5: f14c457288ce4c970b6a499b23302003
+      size: 3437
     params:
       configs/pipelines/v0.yaml:
         chunking:
@@ -102,18 +123,19 @@ stages:
         embedding.model: BAAI/bge-m3
         embedding.revision: 5617a9f61b028005a4858fdac845db406aefb181
     outs:
-    - path: data/chunks/c1/fixed512
+    - path: data/chunks/c1
       hash: md5
-      md5: 8166bd5c9fcf958e810fda5e4424aa36.dir
+      md5: 9424dec9992a2869aacdeb326edeb11e.dir
       size: 9332857
       nfiles: 2
   embed:
     cmd: hangar embed --config configs/pipelines/v0.yaml
     deps:
-    - path: data/chunks/c1/fixed512/chunks.jsonl
+    - path: data/chunks/c1
       hash: md5
-      md5: d45b99c61899dc1e743ff6d73208d24f
-      size: 9330949
+      md5: 9424dec9992a2869aacdeb326edeb11e.dir
+      size: 9332857
+      nfiles: 2
     - path: src/hangar/core/vectors.py
       hash: md5
       md5: 2262b224cc3ff32feb69a4ff2e7b64cb
@@ -123,8 +145,26 @@ stages:
       md5: 94923b187b126c5d7919c8eddbdb4880.dir
       size: 7345
       nfiles: 3
+    - path: src/hangar/pipelines/chunk_file.py
+      hash: md5
+      md5: bebf66529bccc11964278b247b022c7e
+      size: 864
+    - path: src/hangar/pipelines/embed.py
+      hash: md5
+      md5: 7f79bfc228e49fcec128bbcb0541113d
+      size: 4736
+    - path: src/hangar/pipelines/vector_file.py
+      hash: md5
+      md5: a220f1b8969e3c87179092db437681d5
+      size: 2018
     params:
       configs/pipelines/v0.yaml:
+        chunking:
+          type: fixed_tokens
+          size: 512
+          overlap: 0
+          tokenizer: embedder
+        corpus.snapshot: c1
         embedding:
           type: sentence_transformers
           model: BAAI/bge-m3
@@ -133,21 +173,22 @@ stages:
           batch_size: 16
           normalize: true
     outs:
-    - path: data/vectors/c1/fixed512/bge-m3-dense
+    - path: data/vectors/c1
       hash: md5
-      md5: b150d913f68eb666ca571e73f51db59e.dir
+      md5: 05ef949c707c0f94bdbd64415733614e.dir
       size: 15551528
       nfiles: 2
   index:
     cmd: hangar index --config configs/pipelines/v0.yaml
     deps:
-    - path: data/chunks/c1/fixed512/chunks.jsonl
+    - path: data/chunks/c1
       hash: md5
-      md5: d45b99c61899dc1e743ff6d73208d24f
-      size: 9330949
-    - path: data/vectors/c1/fixed512/bge-m3-dense
+      md5: 9424dec9992a2869aacdeb326edeb11e.dir
+      size: 9332857
+      nfiles: 2
+    - path: data/vectors/c1
       hash: md5
-      md5: b150d913f68eb666ca571e73f51db59e.dir
+      md5: 05ef949c707c0f94bdbd64415733614e.dir
       size: 15551528
       nfiles: 2
     - path: src/hangar/indexing
@@ -155,8 +196,33 @@ stages:
       md5: 656ea17143a32aa79dad0e61f47408e4.dir
       size: 12079
       nfiles: 5
+    - path: src/hangar/pipelines/chunk_file.py
+      hash: md5
+      md5: bebf66529bccc11964278b247b022c7e
+      size: 864
+    - path: src/hangar/pipelines/index.py
+      hash: md5
+      md5: 9395a8ef942f0ae43a678e74599a25e8
+      size: 5432
+    - path: src/hangar/pipelines/vector_file.py
+      hash: md5
+      md5: a220f1b8969e3c87179092db437681d5
+      size: 2018
     params:
       configs/pipelines/v0.yaml:
+        chunking:
+          type: fixed_tokens
+          size: 512
+          overlap: 0
+          tokenizer: embedder
+        corpus.snapshot: c1
+        embedding:
+          type: sentence_transformers
+          model: BAAI/bge-m3
+          revision: 5617a9f61b028005a4858fdac845db406aefb181
+          output: dense
+          batch_size: 16
+          normalize: true
         index:
           type: qdrant
           distance: cosine
