@@ -8,6 +8,10 @@
 # compute. So chunk and embed declare the whole snapshot folder as their
 # output: a new chunk size or model writes inside it, and DVC sees the
 # change.
+#
+# Each stage lists the data files and parameters it reads, and its code:
+# its stage package, the core models it writes, and its module in
+# hangar.pipelines.
 vars:
   - configs/pipelines/v0.yaml:corpus,generation,run
 
@@ -20,6 +24,9 @@ stages:
     cmd: hangar fetch --config configs/pipelines/v0.yaml
     deps:
       - ${corpus.manifest}
+      - src/hangar/core/corpus.py
+      - src/hangar/corpus
+      - src/hangar/pipelines/fetch.py
     params:
       - configs/pipelines/v0.yaml:
           - corpus
@@ -40,6 +47,7 @@ stages:
       - data/raw
       - src/hangar/core/parsed.py
       - src/hangar/parsing
+      - src/hangar/pipelines/parse.py
     params:
       - configs/pipelines/v0.yaml:
           - corpus
@@ -51,8 +59,8 @@ stages:
       - results/${run.name}/parse-report.json:
           cache: false
 
-  # Split every parsed document into chunks of at most 512 tokens, counted
-  # with BGE-M3's tokenizer. The chunks hold the documents' text, so DVC
+  # Split every parsed document into chunks of at most chunking.size tokens
+  # (512 in v0), counted with the embedder's tokenizer. The chunks hold the documents' text, so DVC
   # doesn't cache them. The chunker code is a dependency: a change to it
   # reruns the stage.
   chunk:
@@ -61,6 +69,7 @@ stages:
       - data/parsed/${corpus.snapshot}
       - src/hangar/core/chunks.py
       - src/hangar/chunking
+      - src/hangar/pipelines/chunk.py
     params:
       - configs/pipelines/v0.yaml:
           - corpus.snapshot
@@ -82,14 +91,20 @@ stages:
       - data/chunks/${corpus.snapshot}
       - src/hangar/core/vectors.py
       - src/hangar/embedding
+      - src/hangar/pipelines/chunk_file.py
+      - src/hangar/pipelines/embed.py
+      - src/hangar/pipelines/vector_file.py
     params:
       - configs/pipelines/v0.yaml:
+          - corpus.snapshot
+          - chunking
           - embedding
     outs:
       - data/vectors/${corpus.snapshot}
 
-  # Load the chunks and their vectors into the Qdrant collection
-  # c1__fixed512__bge-m3-dense, deleting and rebuilding it (ADR-0008). The
+  # Load the chunks and their vectors into the Qdrant collection named after
+  # the snapshot, chunker and embedder, such as c1__fixed512__bge-m3-dense,
+  # deleting and rebuilding it (ADR-0008). The
   # collection lives in a Docker volume DVC can't see, so the stage runs on
   # every repro (always_changed): a wiped volume is rebuilt in seconds. The
   # manifest is the same on every run with the same inputs, so later stages
@@ -102,8 +117,14 @@ stages:
       - data/chunks/${corpus.snapshot}
       - data/vectors/${corpus.snapshot}
       - src/hangar/indexing
+      - src/hangar/pipelines/chunk_file.py
+      - src/hangar/pipelines/index.py
+      - src/hangar/pipelines/vector_file.py
     params:
       - configs/pipelines/v0.yaml:
+          - corpus.snapshot
+          - chunking
+          - embedding
           - index
           - run.name
     outs:
@@ -121,20 +142,26 @@ stages:
   seed-run:
     cmd: hangar seed run --release --config configs/pipelines/v0.yaml
     deps:
+      - ${corpus.manifest}
       - eval/seed/questions.jsonl
       - prompts/${generation.prompt}.md
       - results/${run.name}/index-manifest.json
       - src/hangar/core/questions.py
       - src/hangar/core/records.py
+      - src/hangar/embedding
       - src/hangar/evaluation
       - src/hangar/generation
+      - src/hangar/indexing
       - src/hangar/retrieval
       - src/hangar/pipelines/answer.py
+      - src/hangar/pipelines/search.py
       - src/hangar/pipelines/seed.py
     params:
       - configs/pipelines/v0.yaml:
-          - corpus.snapshot
+          - corpus
+          - chunking
           - embedding
+          - index
           - retrieval
           - generation
           - prices
