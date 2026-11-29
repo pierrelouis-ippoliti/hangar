@@ -9,7 +9,8 @@ package.
 import logging
 import sys
 import time
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
+from importlib.metadata import version
 from pathlib import Path
 
 from hangar.core.config import PipelineConfig, config_hash
@@ -33,6 +34,7 @@ from hangar.pipelines.passage import (
     format_passage,
     load_parsed_document,
 )
+from hangar.pipelines.release import run_release_card
 from hangar.pipelines.search import format_results, run_search
 from hangar.pipelines.seed import run_seed, summarize_seed
 from hangar.pipelines.settings import Settings, load_settings
@@ -49,6 +51,8 @@ def run_command(
     release: bool = False,
     document: str | None = None,
     location: str | None = None,
+    release_date: date | None = None,
+    readme: Path | None = None,
 ) -> int:
     """
     Run one ``hangar`` subcommand as a logged run.
@@ -72,6 +76,9 @@ def run_command(
         document: For ``passage``, the document ID.
         location: For ``passage``, the location of the page or section to
             print, or None to list the document's locations.
+        release_date: For ``release-card``, the day of the release.
+        readme: For ``release-card``, the README whose results table to
+            rewrite, or None to leave it alone.
 
     Returns:
         The exit code: 0 on success, 1 on failure.
@@ -111,6 +118,8 @@ def run_command(
                 release,
                 document,
                 location,
+                release_date,
+                readme,
             )
 
             if exit_code == 0:
@@ -139,6 +148,8 @@ def _run(
     release: bool,
     document: str | None,
     location: str | None,
+    release_date: date | None,
+    readme: Path | None,
 ) -> int:
     if command == "doctor":
         return _doctor(settings, config)
@@ -186,6 +197,14 @@ def _run(
 
     if command == "passage" and document is not None:
         print(_passage(settings, config, document, location))
+
+        return 0
+
+    if command == "release-card" and release_date is not None:
+        # Like search results, the card goes to standard output. It ends
+        # with its own newline, so a redirected file holds the card exactly.
+        card = run_release_card(config, release_date, version("hangar"), readme=readme)
+        print(card, end="")
 
         return 0
 
