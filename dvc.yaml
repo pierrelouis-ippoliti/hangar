@@ -167,6 +167,7 @@ stages:
           - generation
           - prices
           - run.name
+          - evaluation
     outs:
       - results/${run.name}/seed-run.jsonl:
           cache: false

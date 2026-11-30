@@ -94,6 +94,7 @@ def test_every_question_is_answered_in_order_into_the_results_folder(
     assert run.totals.answers == 50
     assert run.release is True
     assert run.code == CLEAN
+    assert run.seed_set == "s1"
     # The fixed retriever has no embedding model.
     assert run.embedding_hardware is None
 
@@ -255,6 +256,7 @@ def test_the_summary_of_a_scored_sheet_goes_next_to_it(
     summarize(fixture_corpus)
 
     summary = SeedSummary.model_validate_json((results / "summary.json").read_text())
+    assert summary.seed_set == "s1"
     assert summary.scores.questions == 50
     # The last five questions are unanswerable and have no evidence.
     assert summary.scores.retrieval == {

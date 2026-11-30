@@ -174,6 +174,9 @@ class RunRecord(RecordModel):
         release: Whether it was a release run, which only starts from a
             clean commit.
         snapshot: The corpus snapshot, such as ``c1``.
+        seed_set: The name of the seed set the run answered, such as
+            ``s1``, or None for a run of other questions, such as those of
+            ``hangar ask``.
         models: The embedding and language models, pinned.
         embedding_hardware: Where the embedding model ran to embed the
             questions, as it reported it at run time, or None when the
@@ -188,6 +191,7 @@ class RunRecord(RecordModel):
     code: CodeVersion | None
     release: bool
     snapshot: str = Field(min_length=1)
+    seed_set: str | None = Field(min_length=1)
     models: ModelVersions
     embedding_hardware: Hardware | None
     started_at: AwareDatetime

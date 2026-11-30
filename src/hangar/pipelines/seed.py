@@ -129,7 +129,14 @@ def run_seed(
 
     run_folder = settings.data_dir / "runs" / run_id
     recorder = FileRunRecorder(run_folder, ANSWERS_FILE)
-    run = AnsweringRun(run_id, config, recorder, code, release=release)
+    run = AnsweringRun(
+        run_id,
+        config,
+        recorder,
+        code,
+        release=release,
+        seed_set=config.evaluation.seed_set,
+    )
     logger.info("recording the answers in %s", run_folder)
 
     keeper = TextKeepingRetriever(retriever or configured_retriever(settings, config))
@@ -281,6 +288,7 @@ def summarize_seed(
 
     summary = SeedSummary(
         config_hash=config_hash(config),
+        seed_set=config.evaluation.seed_set,
         questions_sha256=file_sha256(questions_path),
         answers_sha256=file_sha256(answers_path),
         scoring_sha256=file_sha256(sheet),

@@ -4,6 +4,20 @@ Each Hangar version has one section, with one subsection per tag. A milestone en
 
 ## v0 · Baseline (in progress)
 
+### Unreleased · M6 Release v0
+
+Added:
+
+- `hangar release-card --date <day>`, which prints the release card from `results/v0/summary.json` and `run.json`: version, date, git tag, commit, corpus snapshot, evaluation set, models, the seed run's tokens, cost and time, and the seed set results. `--readme` rewrites the README results table between its marker lines. Every figure comes from a file, and the card holds counts, IDs and hashes only (#96).
+- The seed set has a name, `s1`, set in the pipeline file as `evaluation.seed_set` and kept in `run.json` and `summary.json`. The release card shows it with the questions file's SHA-256, and refuses results that name different sets. The card also shows where the seed run embedded the questions, from `run.json`'s `embedding_hardware` (#102).
+- The run record keeps the hardware the embedding model ran on, as `embedding_hardware`: the torch device, such as `cuda:0`, and the GPU's name on CUDA. The embedder reports it at run time (#97).
+
+Fixed:
+
+- The DVC stages follow the pipeline configuration: their paths read the snapshot, run name, manifest and prompt from `configs/pipelines/v0.yaml`, and chunk and embed declare the whole snapshot folder, so a new chunk size reruns chunk, embed, index and the seed run instead of writing outside the tracked outputs. Every stage now lists the code, manifest and settings it reads, and a test checks that each stage writes only inside its declared outputs, whatever the configuration (#34).
+- The data card gives the measured sizes of C1: characters, passages, and empty and garbled pages per document, 3,627 chunks and 1,851,452 tokens. It lists the left-out Standard 571 appendices as a gap. `docs/architecture.md` now holds the failure-cause table of #32 (#98).
+- Only a release run publishes: `hangar seed run` without `--release` keeps its files in its run folder and says so, and `hangar seed summarize` refuses results whose `run.json` is missing, isn't a release run, or has no commit or a dirty one (#97).
+
 ### Unreleased · M5 Seed set
 
 Added:
@@ -12,22 +26,6 @@ Added:
 - `hangar seed run` and its DVC stage: every seed question answered through the answer pipeline, with `results/v0/seed-run.jsonl`, `run.json` and an empty scoring sheet, `results/v0/scoring.csv`, whose retrieval column proposes hit, partial or miss from a search for each evidence quote in the top 5 chunks. An invalid question record stops the run with its question ID and field, `--release` refuses a checkout with changes, and a new run never replaces a sheet scored by hand (#31).
 - `hangar seed summarize`, which turns the scored sheet into `results/v0/summary.json`: the count of each score on each rubric dimension and of each failure cause, and the answers to answerable questions without a valid citation. It refuses an incomplete sheet, listing each missing row or score by question (#33).
 - One uv version for everyone: CI pins uv 0.13.8, and `pyproject.toml` refuses uv older than 0.12.22, so no local uv rewrites `uv.lock` in an older format than Dependabot's. The README names the version and how to install it (#91).
-
-### Unreleased · M6 Release v0
-
-Added:
-
-- `hangar release-card --date <day>`, which prints the release card from `results/v0/summary.json` and `run.json`: version, date, git tag, commit, corpus snapshot, evaluation set, models, the seed run's tokens, cost and time, and the seed set results. `--readme` rewrites the README results table between its marker lines. Every figure comes from a file, and the card holds counts, IDs and hashes only (#96).
-
-Fixed:
-
-- The DVC stages follow the pipeline configuration: their paths read the snapshot, run name, manifest and prompt from `configs/pipelines/v0.yaml`, and chunk and embed declare the whole snapshot folder, so a new chunk size reruns chunk, embed, index and the seed run instead of writing outside the tracked outputs. Every stage now lists the code, manifest and settings it reads, and a test checks that each stage writes only inside its declared outputs, whatever the configuration (#34).
-- The data card gives the measured sizes of C1: characters, passages, and empty and garbled pages per document, 3,627 chunks and 1,851,452 tokens. It lists the left-out Standard 571 appendices as a gap. `docs/architecture.md` now holds the failure-cause table of #32 (#98).
-- Only a release run publishes: `hangar seed run` without `--release` keeps its files in its run folder and says so, and `hangar seed summarize` refuses results whose `run.json` is missing, isn't a release run, or has no commit or a dirty one (#97).
-
-Added:
-
-- The run record keeps the hardware the embedding model ran on, as `embedding_hardware`: the torch device, such as `cuda:0`, and the GPU's name on CUDA. The embedder reports it at run time (#97).
 
 ### 0.0.0a4 · M4 Answering (2026-11-26)
 

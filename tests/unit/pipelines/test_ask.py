@@ -93,6 +93,7 @@ def test_record_writes_the_answer_and_the_run_record_under_the_run_id(
     assert answer.run_id == run.run_id == RUN_ID
     assert answer.question == QUESTION
     assert run.release is False
+    assert run.seed_set is None
     assert run.totals.answers == 1
 
 

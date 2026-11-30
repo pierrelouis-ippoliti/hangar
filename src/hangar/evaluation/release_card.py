@@ -11,7 +11,7 @@ same Markdown.
 from datetime import date
 
 from hangar.core.errors import HangarError
-from hangar.core.provenance import CodeVersion
+from hangar.core.provenance import CodeVersion, Hardware
 from hangar.core.records import RunRecord
 from hangar.evaluation.summary import CitationGap, ScoreCounts, SeedSummary
 
@@ -49,7 +49,8 @@ def release_card(
 
     Raises:
         ReleaseCardError: If the run is not a release run, or the summary
-            and the run come from different configurations.
+            and the run name different seed sets or come from different
+            configurations.
     """
     code = _release_code(summary, run)
     lines = [
@@ -96,6 +97,14 @@ def _release_code(summary: SeedSummary, run: RunRecord) -> CodeVersion:
             "publish the results with hangar seed run --release"
         )
 
+    # Checked before the configuration hash, which also differs then, so
+    # the error names the actual difference.
+    if summary.seed_set != run.seed_set:
+        raise ReleaseCardError(
+            "summary.json and run.json name different seed sets: "
+            f"{summary.seed_set} and {run.seed_set or 'none'}"
+        )
+
     if summary.config_hash != run.config_hash:
         raise ReleaseCardError(
             "summary.json and run.json come from different configurations: "
@@ -124,7 +133,7 @@ def _fact_rows(
         ("Corpus snapshot", run.snapshot),
         (
             "Evaluation set",
-            f"seed set, {questions} questions, "
+            f"seed set {summary.seed_set}, {questions} questions, "
             f"SHA-256 `{summary.questions_sha256[:SHORT_HASH]}`",
         ),
         ("Configuration hash", f"`{run.config_hash[:SHORT_HASH]}`"),
@@ -133,6 +142,7 @@ def _fact_rows(
             f"`{models.embedding_model}` at `{models.embedding_revision[:SHORT_HASH]}`",
         ),
         ("Language model", f"`{models.generation_model}`"),
+        ("Hardware", _hardware(run.embedding_hardware)),
         ("Seed run", f"`{run.run_id}`, {totals.answers} answers"),
         ("Tokens", f"{totals.input_tokens:,} in, {totals.output_tokens:,} out"),
         (
@@ -148,6 +158,19 @@ def _fact_rows(
     ]
 
     return [f"| {name} | {value} |" for name, value in facts]
+
+
+def _hardware(hardware: Hardware | None) -> str:
+    # The run record holds where the seed run embedded the questions. The
+    # embed stage, which may run elsewhere, records nothing.
+    chunk_vectors = "the chunk vectors' hardware is not recorded"
+
+    if hardware is None:
+        return f"Not recorded for the questions; {chunk_vectors}"
+
+    gpu = f" ({hardware.gpu})" if hardware.gpu else ""
+
+    return f"Questions embedded on `{hardware.device}`{gpu}; {chunk_vectors}"
 
 
 def _score_rows(scores: ScoreCounts) -> list[str]:

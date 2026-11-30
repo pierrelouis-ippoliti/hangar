@@ -286,6 +286,20 @@ class RunConfig(ConfigSection):
     notes: str = ""
 
 
+class EvaluationConfig(ConfigSection):
+    """
+    Which questions the answers are measured against.
+
+    Attributes:
+        seed_set: The name of the version of the seed questions in
+            ``eval/seed/questions.jsonl``, such as ``s1``. A changed file
+            gets a new name, so the name and the file's SHA-256 always go
+            together.
+    """
+
+    seed_set: str = Field(pattern=r"^s[0-9]+$")
+
+
 class TokenPrice(ConfigSection):
     """
     What a model's tokens cost, in US dollars per million tokens.
@@ -325,6 +339,7 @@ class PipelineConfig(ConfigSection):
         retrieval: How passages are found.
         generation: How answers are written.
         run: How the run is labelled.
+        evaluation: Which questions the answers are measured against.
         prices: Token prices, keyed by model ID.
     """
 
@@ -336,6 +351,7 @@ class PipelineConfig(ConfigSection):
     retrieval: RetrievalConfig
     generation: GenerationConfig
     run: RunConfig
+    evaluation: EvaluationConfig
     prices: dict[str, ModelPrices]
 
     @model_validator(mode="after")
