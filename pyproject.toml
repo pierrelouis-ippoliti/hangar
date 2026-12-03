@@ -5,7 +5,7 @@ description = "A RAG system over the FAA maintenance handbooks and Transport Can
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "huggingface-hub>=2.4.0",
+    "huggingface-hub>=2.5.0",
     "lxml>=6",
     "numpy>=2.5.5",
     "pyarrow>=26.0.1",
