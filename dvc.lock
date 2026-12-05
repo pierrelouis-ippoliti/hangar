@@ -142,8 +142,8 @@ stages:
       size: 3130
     - path: src/hangar/embedding
       hash: md5
-      md5: 94923b187b126c5d7919c8eddbdb4880.dir
-      size: 7345
+      md5: a06741ffadc8174ad42a0dcb4ecc76d6.dir
+      size: 8233
       nfiles: 3
     - path: src/hangar/pipelines/chunk_file.py
       hash: md5
