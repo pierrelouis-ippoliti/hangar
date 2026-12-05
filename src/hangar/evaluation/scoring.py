@@ -129,5 +129,19 @@ def hand_scored_rows(sheet: str, proposed: str) -> list[str]:
     ]
 
 
+def scoring_rows(sheet: str) -> dict[str, dict[str, str]]:
+    """
+    Read the rows of a scoring sheet, keyed by question ID.
+
+    Args:
+        sheet: The CSV text of the sheet, such as ``scoring.csv``.
+
+    Returns:
+        Each row as a mapping from column name to cell text, in sheet
+        order. When a question has more than one row, the last one wins.
+    """
+    return {row["question_id"]: row for row in _rows(sheet)}
+
+
 def _rows(sheet: str) -> list[dict[str, str]]:
     return list(csv.DictReader(io.StringIO(sheet)))

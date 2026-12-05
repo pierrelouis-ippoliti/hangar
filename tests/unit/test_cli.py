@@ -511,3 +511,75 @@ def test_passage_stops_when_the_document_is_not_parsed(workspace: Path) -> None:
     records = log_records(workspace)
     assert {r["stage"] for r in records} == {"passage"}
     assert "run hangar parse first" in records[-1]["message"]
+
+
+@pytest.mark.parametrize(
+    ("options", "question_id"),
+    [(["q-0007"], "q-0007"), (["--all"], None)],
+    ids=["one", "all"],
+)
+def test_seed_review_prints_the_review_of_one_or_every_question(
+    options: list[str],
+    question_id: str | None,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    calls: list[str | None] = []
+
+    def fake_review_seed(*args: Any) -> str:
+        calls.append(args[2])
+        return "the review"
+
+    monkeypatch.setattr("hangar.pipelines.commands.review_seed", fake_review_seed)
+
+    assert main(["seed", "review", *options, "--config", str(V0_CONFIG)]) == 0
+
+    assert calls == [question_id]
+    assert capsys.readouterr().out == "the review\n"
+
+
+@pytest.mark.parametrize("options", [[], ["q-0001", "--all"]], ids=["none", "both"])
+def test_seed_review_needs_either_a_question_id_or_all(options: list[str]) -> None:
+    with pytest.raises(SystemExit) as exit_info:
+        main(["seed", "review", *options])
+
+    assert exit_info.value.code == 2
+
+
+def test_seed_review_without_a_seed_run_names_the_missing_answers(
+    workspace: Path,
+) -> None:
+    assert main(["seed", "review", "q-0001", "--config", str(V0_CONFIG)]) == 1
+
+    records = log_records(workspace)
+    assert {r["stage"] for r in records} == {"seed review"}
+    assert records[-1]["message"] == (
+        "results/v0/seed-run.jsonl is missing; run hangar seed run --release first"
+    )
+
+
+class ClosedPipe:
+    """Standard output piped into a reader that has gone, as head does."""
+
+    def __init__(self, path: Path) -> None:
+        self._file = path.open("w")
+
+    def write(self, text: str) -> int:
+        raise BrokenPipeError
+
+    def flush(self) -> None:
+        raise BrokenPipeError
+
+    def fileno(self) -> int:
+        return self._file.fileno()
+
+
+def test_seed_review_piped_into_head_stops_quietly(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("hangar.pipelines.commands.review_seed", lambda *_: "text")
+    monkeypatch.setattr("sys.stdout", ClosedPipe(workspace / "stdout"))
+
+    assert main(["seed", "review", "--all", "--config", str(V0_CONFIG)]) == 0
+
+    assert {r["level"] for r in log_records(workspace)} == {"INFO"}

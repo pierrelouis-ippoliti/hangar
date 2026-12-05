@@ -64,7 +64,7 @@ All the code lives in one package, `src/hangar/`, split by stage. A package fold
 | `indexing` | Vector index interface, Qdrant adapter, collection naming, index manifest |
 | `retrieval` | Retriever interface, dense retriever |
 | `generation` | Prompt rendering, LLM client interface, Mistral adapter, rate limiter, citations |
-| `evaluation` | Seed set loading, scoring sheet export, summary, release card |
+| `evaluation` | Seed set loading, scoring sheet export, answer review, summary, release card |
 | `pipelines` | The build, answer and seed-run pipelines, and the registry that turns configuration into objects |
 | `cli` | The `hangar` command |
 
@@ -457,6 +457,16 @@ Both tests read a draft kept elsewhere when `SEED_QUESTIONS` names it: `SEED_QUE
 | `notes` | hand | free text, such as why a row is an example for the post |
 
 The retrieval proposal searches each evidence quote in the text of each of the top 5 chunks, with the whitespace rule above: `hit` when a chunk holds a grade-2 quote, `partial` when chunks hold only grade-1 quotes, `miss` otherwise. A question without evidence gets an empty cell, which stays empty: hit, partial and miss all measure evidence. A quote is searched in one chunk at a time, so a quote cut across two chunks shows as a miss; the scorer then records cause `C1`. Answer records keep no chunk text, so the seed run wraps the retriever in `TextKeepingRetriever`, which keeps the text of each question's chunks in memory for the proposal and writes it nowhere.
+
+**Reading an answer to score it** (`hangar seed review`, `evaluation.review`). `uv run hangar seed review q-0001` prints everything needed to score one row; `--all` prints every question in file order, for `uv run hangar seed review --all | less`. For each question it shows:
+
+1. The question ID, type, authority, expected behaviour, question text and key facts.
+2. The evidence items: document, location, grade and quote.
+3. Hangar's answer, its `finish_reason`, and each citation `[n]`, valid with its chunk, document and locations, or invalid.
+4. The 5 retrieved chunks in rank order: rank, score, chunk ID, document and locations (`p42`, `s571.03`, as `hangar passage` writes them), a line naming the evidence quotes the chunk contains, such as `contains evidence 1 (grade 2)`, found with the rule of the retrieval proposal, and the chunk's text.
+5. The question's current row of `scoring.csv`, each empty cell shown as `(empty)`.
+
+The chunk text comes from the local chunks file, `<data folder>/chunks/<snapshot>/<chunker ID>/chunks.jsonl`, so `hangar chunk` must have run, from the same chunks as the seed run. The command writes no file, apart from its run log, and calls no language model. The review holds chunk text, so it goes to standard output only and is never committed (ADR-0003). It uses plain-text lines, no colours, so it reads the same in `less` or a file.
 
 **Failure causes.** The `cause` column takes one code from this table, copied from #32. Each cause points at the version expected to fix it, so the v0 post doubles as the case for the roadmap.
 

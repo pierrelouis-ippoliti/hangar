@@ -29,6 +29,7 @@ QUESTION_COMMANDS = {"search", "ask"}
 SEED_COMMANDS = {
     "run": "answer every seed question",
     "summarize": "summarize the scores of a seed run",
+    "review": "print a seed answer with its evidence and chunks, to score it",
 }
 
 
@@ -41,7 +42,8 @@ def build_parser() -> argparse.ArgumentParser:
         Every subcommand takes `--config`; `search` and `ask` also take a
         question, and `ask` takes `--record`. `passage` takes a document ID
         and an optional location. `seed run` takes `--release`.
-        `release-card` takes `--date` and `--readme`.
+        `seed review` takes a question ID or `--all`. `release-card` takes
+        `--date` and `--readme`.
     """
     parser = argparse.ArgumentParser(
         prog="hangar",
@@ -94,6 +96,9 @@ def build_parser() -> argparse.ArgumentParser:
                 ),
             )
 
+        if name == "review":
+            _add_review_arguments(command)
+
     return parser
 
 
@@ -125,6 +130,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         location=getattr(args, "location", None),
         release_date=getattr(args, "date", None),
         readme=getattr(args, "readme", None),
+        question_id=getattr(args, "question_id", None),
+        every_question=getattr(args, "every_question", False),
     )
 
 
@@ -152,6 +159,17 @@ def _add_passage_arguments(command: argparse.ArgumentParser) -> None:
         nargs="?",
         help="p142 (a PDF page index), s571.10 (a section) or front; "
         "without it, the document's locations are listed",
+    )
+
+
+def _add_review_arguments(command: argparse.ArgumentParser) -> None:
+    chosen = command.add_mutually_exclusive_group(required=True)
+    chosen.add_argument("question_id", nargs="?", help="the question, such as q-0001")
+    chosen.add_argument(
+        "--all",
+        dest="every_question",
+        action="store_true",
+        help="every question in file order, to pipe into less",
     )
 
 

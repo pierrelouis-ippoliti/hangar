@@ -9,6 +9,7 @@ from hangar.evaluation.scoring import (
     SCORING_COLUMNS,
     hand_scored_rows,
     propose_retrieval,
+    scoring_rows,
     scoring_sheet,
 )
 from tests.builders import evidence_fields, question_fields
@@ -169,3 +170,13 @@ def test_a_cell_of_only_spaces_is_not_a_hand_score() -> None:
     sheet = filled(proposed_sheet(), "q-0001", "notes", "  ")
 
     assert hand_scored_rows(sheet, proposed_sheet()) == []
+
+
+def test_scoring_rows_are_keyed_by_question_id() -> None:
+    sheet = filled(proposed_sheet(), "q-0002", "cause", "R1")
+
+    rows = scoring_rows(sheet)
+
+    assert list(rows) == ["q-0001", "q-0002"]
+    assert rows["q-0002"]["cause"] == "R1"
+    assert rows["q-0001"]["cause"] == ""

@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 
+from hangar.core.chunks import chunker_id
 from hangar.core.errors import ConfigError
 from hangar.core.provenance import CodeVersion
 from hangar.core.records import AnswerRecord, RunRecord
@@ -19,6 +20,8 @@ from hangar.pipelines.seed import (
     NotAReleaseRunError,
     ScoresWouldBeLostError,
     SeedResultsMissingError,
+    SeedReviewError,
+    review_seed,
     run_seed,
     summarize_seed,
 )
@@ -32,9 +35,8 @@ CLEAN = CodeVersion(commit="0123456789" * 4, dirty=False)
 
 # The default evidence quote of the question builders, so every answerable
 # question finds its grade-2 quote in the first chunk.
-RETRIEVER = FixedRetriever(
-    [chunk("Before. An example sentence. After."), chunk("Other text.", start=40)]
-)
+CHUNKS = [chunk("Before. An example sentence. After."), chunk("Other text.", start=40)]
+RETRIEVER = FixedRetriever(CHUNKS)
 
 
 @pytest.fixture
@@ -344,3 +346,118 @@ def test_a_summary_of_results_not_from_a_clean_release_run_is_refused(
     assert reason in str(error.value)
     assert "hangar seed run --release" in str(error.value)
     assert not (results / "summary.json").exists()
+
+
+def write_chunks(fixture_corpus: FixtureCorpus) -> Path:
+    """Write the retriever's chunks where hangar chunk writes them."""
+    config = fixture_corpus.config()
+    folder = (
+        fixture_corpus.settings().data_dir
+        / "chunks"
+        / config.corpus.snapshot
+        / chunker_id(config.chunking)
+    )
+    folder.mkdir(parents=True)
+    path = folder / "chunks.jsonl"
+    path.write_text("\n".join(c.model_dump_json() for c in CHUNKS))
+
+    return path
+
+
+def review(fixture_corpus: FixtureCorpus, question_id: str | None) -> str:
+    return review_seed(
+        fixture_corpus.settings(),
+        fixture_corpus.config(),
+        question_id,
+        questions_path=fixture_corpus.folder / "questions.jsonl",
+        results_dir=fixture_corpus.folder / "results",
+    )
+
+
+def every_file(folder: Path) -> dict[Path, bytes]:
+    return {path: path.read_bytes() for path in folder.rglob("*") if path.is_file()}
+
+
+def test_a_review_shows_one_question_with_its_chunk_text_and_writes_nothing(
+    fixture_corpus: FixtureCorpus, workspace: Path
+) -> None:
+    seed(fixture_corpus)
+    write_chunks(fixture_corpus)
+    before = every_file(workspace)
+
+    text = review(fixture_corpus, "q-0002")
+
+    assert text.splitlines()[1].startswith("q-0002  type: lookup")
+    assert "     Before. An example sentence. After.\n" in text
+    assert "     contains evidence 1 (grade 2)\n" in text
+    assert "     Other text." in text
+    assert text.endswith("  notes: (empty)")
+    assert "q-0001" not in text
+    assert every_file(workspace) == before
+
+
+def test_a_review_of_every_question_follows_the_file_order(
+    fixture_corpus: FixtureCorpus, workspace: Path
+) -> None:
+    seed(fixture_corpus)
+    write_chunks(fixture_corpus)
+
+    text = review(fixture_corpus, None)
+
+    headers = [line.split()[0] for line in text.splitlines() if "  type: " in line]
+    assert headers == [f"q-{n:04d}" for n in range(1, 51)]
+
+
+def test_a_review_of_an_unknown_question_names_the_known_ids(
+    fixture_corpus: FixtureCorpus, workspace: Path
+) -> None:
+    seed(fixture_corpus)
+    write_chunks(fixture_corpus)
+
+    with pytest.raises(
+        SeedReviewError, match="q-0099 is not a seed question; .* q-0001 to q-0050"
+    ):
+        review(fixture_corpus, "q-0099")
+
+
+def test_a_review_without_the_chunks_file_says_how_to_make_it(
+    fixture_corpus: FixtureCorpus, workspace: Path
+) -> None:
+    seed(fixture_corpus)
+    path = write_chunks(fixture_corpus)
+    path.unlink()
+
+    with pytest.raises(SeedReviewError, match=f"{path} is missing; .*hangar chunk"):
+        review(fixture_corpus, "q-0001")
+
+
+def test_a_review_with_chunks_the_run_did_not_retrieve_says_they_changed(
+    fixture_corpus: FixtureCorpus, workspace: Path
+) -> None:
+    seed(fixture_corpus)
+    path = write_chunks(fixture_corpus)
+    path.write_text(CHUNKS[0].model_dump_json())
+
+    with pytest.raises(SeedReviewError, match=f"{path} has no chunk {CHUNKS[1].id}"):
+        review(fixture_corpus, "q-0001")
+
+
+def test_a_review_without_seed_results_names_the_missing_file(
+    fixture_corpus: FixtureCorpus, workspace: Path
+) -> None:
+    answers = workspace / "results" / "v0" / "seed-run.jsonl"
+
+    with pytest.raises(SeedResultsMissingError, match=f"{answers} is missing"):
+        review(fixture_corpus, "q-0001")
+
+
+def test_a_review_of_a_question_without_an_answer_record_names_the_file(
+    fixture_corpus: FixtureCorpus, workspace: Path
+) -> None:
+    results = seed(fixture_corpus)
+    write_chunks(fixture_corpus)
+    answers = results / "seed-run.jsonl"
+    answers.write_text(answers.read_text().splitlines()[0])
+
+    with pytest.raises(SeedReviewError, match=f"{answers} has no answer for q-0002"):
+        review(fixture_corpus, "q-0002")
