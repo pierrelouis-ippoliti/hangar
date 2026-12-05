@@ -232,3 +232,116 @@ stages:
       hash: md5
       md5: c6e76f56aa7adb74ef5d93638f2f4215
       size: 620
+  seed-run:
+    cmd: hangar seed run --release --config configs/pipelines/v0.yaml
+    deps:
+    - path: corpus/manifest.yaml
+      hash: md5
+      md5: fc085981bad96d34af4e3a6e029706e1
+      size: 18685
+    - path: eval/seed/questions.jsonl
+      hash: md5
+      md5: 1e4fe55d7003cb417e01b7162e91e121
+      size: 50947
+    - path: prompts/answer-v0.md
+      hash: md5
+      md5: 6db5d7e382cd9371618bff4569ec2cd5
+      size: 1756
+    - path: results/v0/index-manifest.json
+      hash: md5
+      md5: c6e76f56aa7adb74ef5d93638f2f4215
+      size: 620
+    - path: src/hangar/core/questions.py
+      hash: md5
+      md5: 445c6cbe7e393b4dd6154dae231b294c
+      size: 12871
+    - path: src/hangar/core/records.py
+      hash: md5
+      md5: 8e098efda9e08b0680c0d647b75b2495
+      size: 7619
+    - path: src/hangar/embedding
+      hash: md5
+      md5: a06741ffadc8174ad42a0dcb4ecc76d6.dir
+      size: 8233
+      nfiles: 3
+    - path: src/hangar/evaluation
+      hash: md5
+      md5: 4ee39a479821a393cf0fd01409d71357.dir
+      size: 21706
+      nfiles: 5
+    - path: src/hangar/generation
+      hash: md5
+      md5: 472b6f5f6a6684d0466deeaa7f6fc0b3.dir
+      size: 23164
+      nfiles: 6
+    - path: src/hangar/indexing
+      hash: md5
+      md5: 656ea17143a32aa79dad0e61f47408e4.dir
+      size: 12079
+      nfiles: 5
+    - path: src/hangar/pipelines/answer.py
+      hash: md5
+      md5: b62b6a92ca86264c383e95c9d3669412
+      size: 4433
+    - path: src/hangar/pipelines/search.py
+      hash: md5
+      md5: 8d05440104cbe72d37e6ed249945b964
+      size: 3974
+    - path: src/hangar/pipelines/seed.py
+      hash: md5
+      md5: 59d9a52aac05d8bfcc411157c29eecff
+      size: 12075
+    - path: src/hangar/retrieval
+      hash: md5
+      md5: 9aee74fcb7dcb29a03d823a74e689369.dir
+      size: 4175
+      nfiles: 3
+    params:
+      configs/pipelines/v0.yaml:
+        chunking:
+          type: fixed_tokens
+          size: 512
+          overlap: 0
+          tokenizer: embedder
+        corpus:
+          snapshot: c1
+          manifest: corpus/manifest.yaml
+        embedding:
+          type: sentence_transformers
+          model: BAAI/bge-m3
+          revision: 5617a9f61b028005a4858fdac845db406aefb181
+          output: dense
+          batch_size: 16
+          normalize: true
+        evaluation:
+          seed_set: s1
+        generation:
+          type: mistral
+          model: mistral-small-2603
+          temperature: 0.0
+          max_output_tokens: 512
+          prompt: answer-v0
+        index:
+          type: qdrant
+          distance: cosine
+        prices:
+          mistral-small-2603:
+            free_tier:
+              input_usd_per_million: 0.0
+              output_usd_per_million: 0.0
+            list_price:
+              input_usd_per_million: 0.15
+              output_usd_per_million: 0.6
+        retrieval:
+          type: dense
+          top_k: 5
+        run.name: v0
+    outs:
+    - path: results/v0/run.json
+      hash: md5
+      md5: d77b1eb2ef7a5730521fc5e77f43442f
+      size: 879
+    - path: results/v0/seed-run.jsonl
+      hash: md5
+      md5: af5ff0d2e7ed6850c0d64954fecfa363
+      size: 186990
