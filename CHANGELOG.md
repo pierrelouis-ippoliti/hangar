@@ -22,6 +22,7 @@ Fixed:
 
 Added:
 
+- The seed set `s1`: 50 questions written by hand in `eval/seed/questions.jsonl`, in the target mix (8 lookup, 8 table, 7 procedure, 5 explanation, 8 regulatory, 5 identifier, 4 multi-part and 5 unanswerable), with 94 evidence quotes from 10 documents of C1 and a reference answer for each. They are committed before the first seed run, under CC BY 4.0 (`eval/seed/LICENSE`) (#30).
 - The tools for writing the seed questions: the question record model, pulled forward from #31; a check of `eval/seed/questions.jsonl` that lists every problem by question, the mix counts included; a corpus test that finds each evidence quote word for word in its passage; and `hangar passage`, which prints the parsed text of a page or section to copy quotes from (#89).
 - `hangar seed run` and its DVC stage: every seed question answered through the answer pipeline, with `results/v0/seed-run.jsonl`, `run.json` and an empty scoring sheet, `results/v0/scoring.csv`, whose retrieval column proposes hit, partial or miss from a search for each evidence quote in the top 5 chunks. An invalid question record stops the run with its question ID and field, `--release` refuses a checkout with changes, and a new run never replaces a sheet scored by hand (#31).
 - `hangar seed summarize`, which turns the scored sheet into `results/v0/summary.json`: the count of each score on each rubric dimension and of each failure cause, and the answers to answerable questions without a valid citation. It refuses an incomplete sheet, listing each missing row or score by question (#33).
