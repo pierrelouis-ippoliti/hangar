@@ -1,8 +1,8 @@
 {
-  "run_id": "20261205T141852Z-aadfb1ba",
+  "run_id": "20261205T143829Z-aadfb1ba",
   "config_hash": "aadfb1bab451534425610cb81681377831e3a28c804f164edc9b5c6381c2a7df",
   "code": {
-    "commit": "d2a3ab54f2370f61af4d69a5a6c115aaba536183",
+    "commit": "b5c9d9eae685fdf7e06bec95b4b5e2e6b957db60",
     "dirty": false
   },
   "release": true,
@@ -14,20 +14,20 @@
     "generation_model": "mistral-small-2603"
   },
   "embedding_hardware": {
-    "device": "cpu",
-    "gpu": null
+    "device": "cuda:0",
+    "gpu": "NVIDIA T600 Laptop GPU"
   },
-  "started_at": "2026-12-05T14:18:52.136918Z",
-  "ended_at": "2026-12-05T14:20:37.172423Z",
+  "started_at": "2026-12-05T14:38:29.278763Z",
+  "ended_at": "2026-12-05T14:40:22.625752Z",
   "totals": {
     "answers": 50,
     "input_tokens": 171645,
-    "output_tokens": 5910,
+    "output_tokens": 5932,
     "cost": {
       "free_tier_usd": 0.0,
-      "list_price_usd": 0.02929275
+      "list_price_usd": 0.029305949999999997
     },
-    "retrieval_seconds": 8.500286561786197,
-    "generation_seconds": 88.63055614894256
+    "retrieval_seconds": 2.6479620467871428,
+    "generation_seconds": 93.01246451726183
   }
 }
