@@ -16,18 +16,24 @@ stay in its run folder.
 Once the sheet is scored, ``summarize_seed`` writes ``summary.json`` next to
 it, with the counts of its scores. It refuses results whose ``run.json`` is
 not that of a release run on a clean commit.
+
+To score the sheet, ``review_seed`` reads the published answers back with
+the text of their chunks, from the local chunks file. It writes nothing.
 """
 
 import logging
 import shutil
 from pathlib import Path
 
+from hangar.core.chunks import chunker_id
 from hangar.core.config import PipelineConfig, config_hash
 from hangar.core.errors import HangarError
+from hangar.core.questions import QuestionRecord
 from hangar.core.records import AnswerRecord, RunRecord
 from hangar.core.retrieval import ScoredChunk
 from hangar.corpus.manifest import load_snapshot
-from hangar.evaluation.scoring import hand_scored_rows, scoring_sheet
+from hangar.evaluation.review import format_review
+from hangar.evaluation.scoring import hand_scored_rows, scoring_rows, scoring_sheet
 from hangar.evaluation.seed import load_seed_questions
 from hangar.evaluation.summary import SeedSummary, summarize_scores
 from hangar.files import file_sha256, write_text
@@ -36,6 +42,7 @@ from hangar.generation.prompt import load_prompt_template
 from hangar.observability.recorder import RUN_FILE, FileRunRecorder
 from hangar.pipelines.answer import AnswerPipeline
 from hangar.pipelines.ask import PROMPTS_DIR
+from hangar.pipelines.chunk_file import read_chunks
 from hangar.pipelines.provenance import code_version
 from hangar.pipelines.registry import build_llm_client
 from hangar.pipelines.runs import AnsweringRun, require_clean_commit
@@ -61,6 +68,10 @@ class SeedResultsMissingError(HangarError):
 
 class NotAReleaseRunError(HangarError):
     """Published seed results that don't come from a release run on a clean commit."""
+
+
+class SeedReviewError(HangarError):
+    """A seed answer that can't be reviewed: an unknown question, or missing chunks."""
 
 
 def run_seed(
@@ -326,3 +337,114 @@ def _read_answers(path: Path) -> list[AnswerRecord]:
     lines = path.read_text(encoding="utf-8").splitlines()
 
     return [AnswerRecord.model_validate_json(line) for line in lines if line]
+
+
+def review_seed(
+    settings: Settings,
+    config: PipelineConfig,
+    question_id: str | None,
+    *,
+    questions_path: Path = SEED_QUESTIONS,
+    results_dir: Path = Path("results"),
+) -> str:
+    """
+    Read back the published seed answers, to score them by hand.
+
+    Reads the seed questions, the published answer records and scoring
+    sheet, and the text of the retrieved chunks from the local chunks file.
+    It writes no file and calls no language model; the review is returned
+    to be printed, since it holds chunk text (ADR-0003).
+
+    Args:
+        settings: Where Hangar runs. The chunks are read from
+            ``<data folder>/chunks/<snapshot>/<chunker ID>/chunks.jsonl``.
+        config: The pipeline configuration, which names the run, the
+            snapshot and the chunker.
+        question_id: The question to review, such as ``q-0001``, or None to
+            review every question in file order.
+        questions_path: The seed questions file.
+        results_dir: The folder of committed results.
+
+    Returns:
+        The review of each question, as ``evaluation.review.format_review``
+        writes it, joined by blank lines.
+
+    Raises:
+        SeedResultsMissingError: If the answer records or the scoring sheet
+            are missing.
+        SeedQuestionsError: If the seed questions file is missing or is not
+            a complete, valid seed set.
+        SeedReviewError: If the question is not a seed question, has no
+            answer record, or the chunks file is missing or lacks one of
+            its chunks.
+    """
+    results_folder = results_dir / config.run.name
+    answers_path = results_folder / ANSWERS_FILE
+    sheet = results_folder / SCORING_FILE
+
+    for path in (answers_path, sheet):
+        if not path.is_file():
+            raise SeedResultsMissingError(
+                f"{path} is missing; run hangar seed run --release first"
+            )
+
+    corpus = config.corpus
+    documents = load_snapshot(corpus.manifest, corpus.snapshot)
+    questions = load_seed_questions(questions_path, [d.id for d in documents])
+    chosen = _chosen_questions(questions, question_id)
+    answers = {a.question_id: a for a in _read_answers(answers_path)}
+    rows = scoring_rows(sheet.read_text(encoding="utf-8"))
+    chunks_path = (
+        settings.data_dir
+        / "chunks"
+        / corpus.snapshot
+        / chunker_id(config.chunking)
+        / "chunks.jsonl"
+    )
+    texts = _chunk_texts(chunks_path)
+    reviews = []
+
+    for question in chosen:
+        answer = answers.get(question.id)
+
+        if answer is None:
+            raise SeedReviewError(f"{answers_path} has no answer for {question.id}")
+
+        for ref in answer.scored_chunks:
+            if ref.chunk_id not in texts:
+                raise SeedReviewError(
+                    f"{chunks_path} has no chunk {ref.chunk_id}, retrieved for "
+                    f"{question.id}; the chunks were rebuilt since the seed run, "
+                    "so rebuild them from the seed run's commit"
+                )
+
+        reviews.append(format_review(question, answer, texts, rows.get(question.id)))
+
+    return "\n\n".join(reviews)
+
+
+def _chosen_questions(
+    questions: list[QuestionRecord], question_id: str | None
+) -> list[QuestionRecord]:
+    if question_id is None:
+        return questions
+
+    chosen = [question for question in questions if question.id == question_id]
+
+    if not chosen:
+        raise SeedReviewError(
+            f"{question_id} is not a seed question; the IDs run from "
+            f"{questions[0].id} to {questions[-1].id}"
+        )
+
+    return chosen
+
+
+def _chunk_texts(path: Path) -> dict[str, str]:
+    if not path.is_file():
+        raise SeedReviewError(
+            f"{path} is missing; the chunk text is read from the local chunks "
+            "file, so run hangar chunk first"
+        )
+
+    return {chunk.id: chunk.text for chunk in read_chunks(path)}

@@ -7,6 +7,7 @@ package.
 """
 
 import logging
+import os
 import sys
 import time
 from datetime import UTC, date, datetime
@@ -36,7 +37,7 @@ from hangar.pipelines.passage import (
 )
 from hangar.pipelines.release import run_release_card
 from hangar.pipelines.search import format_results, run_search
-from hangar.pipelines.seed import run_seed, summarize_seed
+from hangar.pipelines.seed import review_seed, run_seed, summarize_seed
 from hangar.pipelines.settings import Settings, load_settings
 
 logger = logging.getLogger(__name__)
@@ -53,6 +54,8 @@ def run_command(
     location: str | None = None,
     release_date: date | None = None,
     readme: Path | None = None,
+    question_id: str | None = None,
+    every_question: bool = False,
 ) -> int:
     """
     Run one ``hangar`` subcommand as a logged run.
@@ -79,6 +82,9 @@ def run_command(
         release_date: For ``release-card``, the day of the release.
         readme: For ``release-card``, the README whose results table to
             rewrite, or None to leave it alone.
+        question_id: For ``seed review``, the question to review.
+        every_question: For ``seed review``, whether to review every
+            question instead of one.
 
     Returns:
         The exit code: 0 on success, 1 on failure.
@@ -120,6 +126,8 @@ def run_command(
                 location,
                 release_date,
                 readme,
+                question_id,
+                every_question,
             )
 
             if exit_code == 0:
@@ -150,6 +158,8 @@ def _run(
     location: str | None,
     release_date: date | None,
     readme: Path | None,
+    question_id: str | None,
+    every_question: bool,
 ) -> int:
     if command == "doctor":
         return _doctor(settings, config)
@@ -192,6 +202,13 @@ def _run(
 
     if command == "seed summarize":
         summarize_seed(config)
+
+        return 0
+
+    if command == "seed review" and (question_id is not None or every_question):
+        # Like search results, the review goes to standard output, so it can
+        # be piped into less. It holds chunk text, so it is never saved.
+        _print_to_pipe(review_seed(settings, config, question_id))
 
         return 0
 
@@ -283,6 +300,20 @@ def _passage(
         return format_locations(document)
 
     return format_passage(document, location)
+
+
+def _print_to_pipe(text: str) -> None:
+    """
+    Print text that may be piped into a reader that stops early, such as head.
+    """
+    try:
+        print(text)
+        sys.stdout.flush()
+    except BrokenPipeError:
+        # The reader has all it wants. Python flushes standard output again
+        # on exit, so it is pointed at /dev/null, where that flush can't fail.
+        devnull = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(devnull, sys.stdout.fileno())
 
 
 def _given_question(command: str, question: str | None) -> str | None:
