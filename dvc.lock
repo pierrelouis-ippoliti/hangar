@@ -230,5 +230,5 @@ stages:
     outs:
     - path: results/v0/index-manifest.json
       hash: md5
-      md5: 809546beb9bcc23c0783a0503c0e9000
+      md5: c6e76f56aa7adb74ef5d93638f2f4215
       size: 620
