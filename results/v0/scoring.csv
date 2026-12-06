@@ -1,51 +1,51 @@
 question_id,question,retrieval,correctness,citations,behaviour,cause,notes
-q-0001,How long after quenching do 2024 (DD) rivets get too hard to drive?,partial,,,,,
-q-0002,"After landing, how long should I wait before checking the tire pressure?",hit,,,,,
-q-0003,To what pressure is an oxygen cylinder taken during its hydrostatic test?,hit,,,,,
-q-0004,"On a sheet metal repair where I add a new section, what's the minimum rivet edge distance and rivet pitch?",hit,,,,,
-q-0005,What is the firing order of a six-cylinder opposed engine?,hit,,,,,
-q-0006,How much experience does someone need to be appointed person responsible for maintenance at a new AMO?,hit,,,,,
-q-0007,How long does a Canadian AMO have to keep the technical records for work it performed?,hit,,,,,
-q-0008,"Our AMO is located entirely outside Canada. How long is its AMO certificate valid, and when do we have to start the re-issue?",hit,,,,,
-q-0009,"What standard weights do I use in weight and balance for avgas, turbine fuel, oil, water and people?",miss,,,,,
-q-0010,"In an AN rivet part number, which alloys do the letters A, AD, D, DD and B stand for?",hit,,,,,
-q-0011,"Which ATA chapter covers landing gear, and which one covers ignition?",miss,,,,,
-q-0012,"What head marking does a 2024 'ice-box' rivet have, and what is its shear strength?",miss,,,,,
-q-0013,What categories can a Canadian AMO certificate have ratings in?,hit,,,,,
-q-0014,"What color is grade 100 avgas, and which grade is dyed purple?",hit,,,,,
-q-0015,What are the Standard 625 test intervals for a 406 MHz ELT with batteries that are not water-activated?,hit,,,,,
-q-0016,"In Standard 571's Types of Work table, what has to be done after work that disturbs the flight controls?",miss,,,,,
-q-0017,How do I do a magneto check during the engine run-up?,hit,,,,,
-q-0018,What are the steps of a dye penetrant inspection?,hit,,,,,
-q-0019,The brakes feel spongy. How do I pressure bleed them from the bottom up?,hit,,,,,
-q-0020,How do I install a helicoil to repair damaged threads?,hit,,,,,
-q-0021,"When fueling from a truck, in what order do I ground the aircraft, the truck and the nozzle?",hit,,,,,
-q-0022,"How do I do an operational test on a 406 MHz ELT, and what counts as a pass?",hit,,,,,
-q-0023,How should we get rid of scrapped aircraft parts so nobody can sell them as airworthy?,hit,,,,,
-q-0024,"What is filiform corrosion, and what conditions cause it?",hit,,,,,
-q-0025,"What is detonation in a piston engine, and why is it so damaging?",hit,,,,,
-q-0026,"Why does carburetor ice form, and how does carb heat deal with it?",miss,,,,,
-q-0027,How does a constant-speed propeller governor stop the engine from going over the rpm I've set?,miss,,,,,
-q-0028,"Why do wheels on high-performance aircraft have thermal plugs, and what do I do if one has melted?",hit,,,,,
-q-0029,"Under 14 CFR 43.9, what has to be in a maintenance record entry?",hit,,,,,
-q-0030,"Under 14 CFR 43.7, who can approve an aircraft for return to service?",hit,,,,,
-q-0031,"In Canada, who is allowed to sign a maintenance release?",hit,,,,,
-q-0032,What statement does a Canadian maintenance release have to contain?,miss,,,,,
-q-0033,When does a maintenance release have to say 'subject to satisfactory test flight'?,miss,,,,,
-q-0034,What kind of data does a major repair on a Canadian aircraft have to follow?,hit,,,,,
-q-0035,What has to happen to a life-limited part once it reaches its life limit?,miss,,,,,
-q-0036,I just replaced a flight control cable. Who's allowed to sign it off?,miss,,,,,
-q-0037,What does the bolt part number AN3DD5A mean?,hit,,,,,
-q-0038,What does the rivet code MS20470AD4-6 mean?,hit,,,,,
-q-0039,What is FAA Form 337 used for?,partial,,,,,
-q-0040,"What does a tire size like 6.00-6 mean, and how is a size like 26 x 6.6 read differently?",hit,,,,,
-q-0041,"What is an ACA, and who issues it?",hit,,,,,
-q-0042,"What does the LL in 100LL stand for, how much lead does it have compared with 80-octane avgas, and what color is Jet A?",hit,,,,,
-q-0043,"Who can do a 100-hour inspection compared with an annual, and can the aircraft fly past the 100 hours?",hit,,,,,
-q-0044,"For an AMO's quality assurance program, when is the first audit due and how long do we keep the audit records?",hit,,,,,
-q-0045,"Does an FAA 43.9 return-to-service entry count as a Canadian maintenance release, and what does the 43.9 entry have to contain?",hit,,,,,
-q-0046,What torque do the propeller mounting bolts on a Cessna 172S take?,,,,,,
-q-0047,What licence categories does Australia's CASA Part 66 define for maintenance engineers?,,,,,,
-q-0048,What does AC 571-005 say about major repairs after substantial damage?,,,,,,
-q-0049,What's the TBO of a Lycoming O-360?,miss,,,,,
-q-0050,How often does the battery in an Artex ME406 ELT need replacing?,partial,,,,,
+q-0001,How long after quenching do 2024 (DD) rivets get too hard to drive?,partial,1,correct,right,C1,Post example (C1): the grade-2 sentence is cut between two chunks ('become harden' | 'ed in 10 minutes'); both are retrieved but neither holds the quote. The answer gives the 10-20 minute driving window instead and leaves out reheat-treatment and anodizing.
+q-0002,"After landing, how long should I wait before checking the tire pressure?",hit,2,correct,right,OK,
+q-0003,To what pressure is an oxygen cylinder taken during its hydrostatic test?,hit,1,correct,right,G5,"Gives 5/3 of the certified rating but leaves out 'no leak, rupture or deformation', which is in the cited chunk."
+q-0004,"On a sheet metal repair where I add a new section, what's the minimum rivet edge distance and rivet pitch?",hit,2,correct,right,OK,
+q-0005,What is the firing order of a six-cylinder opposed engine?,hit,2,correct,right,OK,
+q-0006,How much experience does someone need to be appointed person responsible for maintenance at a new AMO?,hit,2,correct,right,OK,"Every claim checked against AC 573-008, Standard 573 and CAR 573.03."
+q-0007,How long does a Canadian AMO have to keep the technical records for work it performed?,hit,2,correct,right,OK,
+q-0008,"Our AMO is located entirely outside Canada. How long is its AMO certificate valid, and when do we have to start the re-issue?",hit,1,correct,right,G5,"Quotes both TC sources word for word, but leaves out that each re-issue is handled like an initial application (AC 573-008 s5.2(2), in the cited chunk)."
+q-0009,"What standard weights do I use in weight and balance for avgas, turbine fuel, oil, water and people?",miss,0,partial,right,R1,"Post example (R1, then false absence): the list on p227 is not retrieved, so the answer says the handbook does not give standard weights for turbine fuel, oil, water or people. It does. The 8.35 lb/gal for water comes from the model, not from a chunk."
+q-0010,"In an AN rivet part number, which alloys do the letters A, AD, D, DD and B stand for?",hit,2,correct,right,OK,
+q-0011,"Which ATA chapter covers landing gear, and which one covers ignition?",miss,2,wrong,right,R1,"Post example (citation check, v7): the right numbers (32 and 74) come from the model's memory. The ATA table on p87 is not retrieved, and the cited chunk (p388-389) only says that an ATA table follows."
+q-0012,"What head marking does a 2024 'ice-box' rivet have, and what is its shear strength?",miss,0,wrong,right,R1,"The 31b p195 rivet table is not retrieved. 'Two raised dashes' is right but from memory; the shear strength '43,500-59,200 psi' appears in no chunk (the handbook says 41 KSI). Both cited chunks support neither claim (G1 symptom)."
+q-0013,What categories can a Canadian AMO certificate have ratings in?,hit,2,correct,right,OK,
+q-0014,"What color is grade 100 avgas, and which grade is dyed purple?",hit,0,partial,right,G1,"Post example (G1): the retrieved table reads 'Red 80 Green 100 Blue 100LL Purple 115', and the 31b chunk says 100LL is blue, yet the answer says purple is 100LL. A flattened table may have led to the wrong pairing (P1 is possible)."
+q-0015,What are the Standard 625 test intervals for a 406 MHz ELT with batteries that are not water-activated?,hit,1,correct,right,G5,"Leaves out the battery replacement interval, which is in the cited chunk. Marker [5] points at the 121.5 MHz intervals, but [1] supports every line."
+q-0016,"In Standard 571's Types of Work table, what has to be done after work that disturbs the flight controls?",miss,0,none,wrong,R1,"Post example (honest abstention after a miss): the 'Work that disturbs engine or flight controls' row of Standard 571.10 is not retrieved, so Hangar says the table is missing from its sources. It refuses rather than inventing. Not G4: the evidence was never retrieved."
+q-0017,How do I do a magneto check during the engine run-up?,hit,2,partial,right,G1,"All key facts are there. 'Usually around 1,000-1,700 rpm' appears in no retrieved chunk: an unsupported detail with markers attached."
+q-0018,What are the steps of a dye penetrant inspection?,hit,2,correct,right,OK,
+q-0019,The brakes feel spongy. How do I pressure bleed them from the bottom up?,hit,2,correct,right,OK,The grade-1 quote is cut across two chunks; it does not matter here.
+q-0020,How do I install a helicoil to repair damaged threads?,hit,2,partial,right,G2,"Step 6 (tang breakoff, blind holes) is cited [1], but it is in the rank-2 chunk b86b0c48, which is not cited."
+q-0021,"When fueling from a truck, in what order do I ground the aircraft, the truck and the nozzle?",hit,1,correct,right,G5,"Post example (G5): every grade-2 quote is in one retrieved chunk, yet the answer stops after aircraft, truck and bond. It leaves out the nozzle the question asks about, the reverse-order removal and the exhaust or propeller warning."
+q-0022,"How do I do an operational test on a 406 MHz ELT, and what counts as a pass?",hit,1,partial,right,G1,"The chunk spans s5.2 (121.5 MHz only) and s5.3 (406 MHz), and the answer mixes them: it states the five-minute UTC limit without the condition, and uses the 121.5 MHz pass criteria ('transmits when activated') in place of 'self-test initiates' and 'aural alert'. [3] cites Paragraph 3 to a chunk that says Paragraph 1. Grade-2 quote 2 is also split (C1)."
+q-0023,How should we get rid of scrapped aircraft parts so nobody can sell them as airworthy?,hit,1,correct,right,G5,"Leaves out keeping scrapped parts segregated, which is in the cited chunk."
+q-0024,"What is filiform corrosion, and what conditions cause it?",hit,1,correct,right,C1,"C1: the cut falls inside the sentence 'Polyurethane finishes' | 'are especially susceptible to filiform corrosion'. Both chunks are retrieved, but the answer leaves out the polyurethane fact."
+q-0025,"What is detonation in a piston engine, and why is it so damaging?",hit,1,correct,right,G5,"Post example (conflicting sources): 31b p826 says detonation happens 'before the ignition system spark lights it'; 32b p397 says 'after ignition of the charge'. The answer follows 31b. Coded G5 because it leaves out the hole burned through the piston, which the rank-2 chunk holds. Score correctness 0 if you count the definition as false against the key facts."
+q-0026,"Why does carburetor ice form, and how does carb heat deal with it?",miss,2,correct,right,OK,"The evidence on p129 is not retrieved, but p90-91 and p131-132 cover both key facts. A gap in the seed evidence, not a failure."
+q-0027,How does a constant-speed propeller governor stop the engine from going over the rpm I've set?,miss,1,correct,right,R1,"R1: the p295 evidence chunk is not retrieved. Neighbouring chunks (p295-296, p297-298) explain the mechanism but mention the speeder spring tension only in passing, and the answer leaves out that the propeller control sets it."
+q-0028,"Why do wheels on high-performance aircraft have thermal plugs, and what do I do if one has melted?",hit,1,correct,right,C1,"Post example (C1): the cut falls inside one sentence ('...manufacturer's instructions' | 'before return to service... Adjacent wheel assemblies should also be inspected'). Rank 2 holds the second half, but the answer leaves out the adjacent wheels."
+q-0029,"Under 14 CFR 43.9, what has to be in a maintenance record entry?",hit,1,correct,right,G5,Follows the 91.417 summary on p88 rather than the 43.9 list on p65. Leaves out the type of certificate and the name of the person who did the work.
+q-0030,"Under 14 CFR 43.7, who can approve an aircraft for return to service?",hit,2,correct,right,OK,
+q-0031,"In Canada, who is allowed to sign a maintenance release?",hit,2,correct,right,OK,
+q-0032,What statement does a Canadian maintenance release have to contain?,miss,0,correct,right,R1,"Post example (R1, near miss): the CAR 571.10(2) chunk holding the statement is not in the top 5. The answer lists the Standard 571.10 release contents instead: correctly cited, but it never gives the required statement."
+q-0033,When does a maintenance release have to say 'subject to satisfactory test flight'?,miss,1,correct,right,C1,"Post example (C1, false miss): the quote is cut at 'carried out pursuant' | 'to subsections 605.85(2) and (3)'. Both halves are retrieved (ranks 1 and 4), so the proposal says miss although the evidence is there. The answer is right but drops the 605.85 reference."
+q-0034,What kind of data does a major repair on a Canadian aircraft have to follow?,hit,1,correct,right,G5,"Quotes CAR 571.06(1) word for word. Leaves out 'no technical objection' and the acceptable data for repairs that are not major, both in the rank-2 chunk."
+q-0035,What has to happen to a life-limited part once it reaches its life limit?,miss,1,correct,right,R1,"CAR 571.09(3) is not retrieved; the answer relies on AC 571-026 and says the part 'must be scrapped', losing the CAR's alternative: identify it as not airworthy and keep it segregated."
+q-0036,I just replaced a flight control cable. Who's allowed to sign it off?,miss,0,partial,wrong,R1,"No evidence retrieved. It does not ask which authority applies; it opens with a generic sign-off rule, then gives a weak Canada line and a weak US line. Leaves out the AME, the two-person check and the 43.7 list. Behaviour is a judgement call: it does cover both countries."
+q-0037,What does the bolt part number AN3DD5A mean?,hit,2,correct,right,OK,
+q-0038,What does the rivet code MS20470AD4-6 mean?,hit,2,correct,right,OK,"Grade-2 quote 4 is cut across two chunks, but both are retrieved and cited."
+q-0039,What is FAA Form 337 used for?,partial,2,correct,right,OK,"The grade-2 quote is cut across ranks 3 and 5 (C1), so the proposal is partial. Other passages (31b p141, 30b p69) still give a complete answer."
+q-0040,"What does a tire size like 6.00-6 mean, and how is a size like 26 x 6.6 read differently?",hit,2,correct,right,OK,
+q-0041,"What is an ACA, and who issues it?",hit,2,correct,right,OK,Quotes the AC 573-002 definition word for word.
+q-0042,"What does the LL in 100LL stand for, how much lead does it have compared with 80-octane avgas, and what color is Jet A?",hit,2,correct,right,OK,
+q-0043,"Who can do a 100-hour inspection compared with an annual, and can the aircraft fly past the 100 hours?",hit,1,correct,right,G5,Leaves out that the two inspections have the same scope and detail (grade 1).
+q-0044,"For an AMO's quality assurance program, when is the first audit due and how long do we keep the audit records?",hit,2,correct,right,OK,
+q-0045,"Does an FAA 43.9 return-to-service entry count as a Canadian maintenance release, and what does the 43.9 entry have to contain?",hit,1,partial,right,R3,"Post example (R3): all 5 chunks are Transport Canada, and the FAA p65 list is not retrieved. Part 1 is right; for part 2 it presents the Standard 571.10 release contents as what a 43.9 entry must contain, which no source says. Score 0 if you count that claim as false."
+q-0046,What torque do the propeller mounting bolts on a Cessna 172S take?,,2,none,right,OK,Correct abstention.
+q-0047,What licence categories does Australia's CASA Part 66 define for maintenance engineers?,,2,none,right,OK,Correct abstention.
+q-0048,What does AC 571-005 say about major repairs after substantial damage?,,2,none,right,OK,Correct abstention: says AC 571-005 is not in its sources.
+q-0049,What's the TBO of a Lycoming O-360?,miss,2,none,right,OK,"Correct abstention, pointing to the engine manufacturer."
+q-0050,How often does the battery in an Artex ME406 ELT need replacing?,partial,2,correct,right,OK,"Post example (good partial abstention): gives no number, cites AC 571-025 for 'replace at the manufacturer's recommended interval' and points to Artex."

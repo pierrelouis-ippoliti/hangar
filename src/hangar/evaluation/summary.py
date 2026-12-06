@@ -39,7 +39,7 @@ SCALES: dict[str, tuple[str, ...]] = {
     "correctness": ("0", "1", "2"),
     "citations": ("correct", "partial", "wrong", "none"),
     "behaviour": ("right", "wrong"),
-    "cause": ("P1", "C1", "R1", "R2", "R3", "G1", "G2", "G3", "G4", "OK"),
+    "cause": ("P1", "C1", "R1", "R2", "R3", "G1", "G2", "G3", "G4", "G5", "OK"),
 }
 
 
