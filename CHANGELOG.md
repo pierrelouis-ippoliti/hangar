@@ -28,6 +28,7 @@ Added:
 - `hangar seed review <question_id>` (or `--all`), which prints what's needed to score a seed answer by hand: the question and its key facts, the evidence, the answer with its citations, the 5 retrieved chunks with their text and the evidence quotes each contains, and the question's row of `scoring.csv`. It reads the chunk text from the local chunks file, writes no file and calls no language model (#114).
 - `hangar seed summarize`, which turns the scored sheet into `results/v0/summary.json`: the count of each score on each rubric dimension and of each failure cause, and the answers to answerable questions without a valid citation. It refuses an incomplete sheet, listing each missing row or score by question (#33).
 - A failure cause for answers that leave out a key fact the retrieved text held, `G5`, so that `OK` marks only answers with no failure on any dimension (#32).
+- The scored seed run of seed set `s1`: `results/v0/scoring.csv` scored by hand on the five rubric dimensions, and `results/v0/summary.json` with the counts (#32).
 - One uv version for everyone: CI pins uv 0.13.8, and `pyproject.toml` refuses uv older than 0.12.22, so no local uv rewrites `uv.lock` in an older format than Dependabot's. The README names the version and how to install it (#91).
 
 ### 0.0.0a4 · M4 Answering (2026-11-26)

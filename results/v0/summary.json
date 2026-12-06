@@ -1,0 +1,50 @@
+{
+  "config_hash": "aadfb1bab451534425610cb81681377831e3a28c804f164edc9b5c6381c2a7df",
+  "seed_set": "s1",
+  "questions_sha256": "31122de48327d97699c6adfac4bab6c5aaad61d4132d2a1fc55de658783c64bb",
+  "answers_sha256": "365da60574f525ccd1336b1261994aa360180e80c820e7300b0aa23ffb565768",
+  "scoring_sha256": "1ea4a39247e62402e30815e72f137a7300c3989f28b96b4eef0860a8ad8aa7d7",
+  "scores": {
+    "questions": 50,
+    "retrieval": {
+      "hit": 33,
+      "partial": 3,
+      "miss": 11,
+      "no_evidence": 3
+    },
+    "correctness": {
+      "0": 6,
+      "1": 17,
+      "2": 27
+    },
+    "citations": {
+      "correct": 36,
+      "partial": 7,
+      "wrong": 2,
+      "none": 5
+    },
+    "behaviour": {
+      "right": 48,
+      "wrong": 2
+    },
+    "causes": {
+      "P1": 0,
+      "C1": 4,
+      "R1": 8,
+      "R2": 0,
+      "R3": 1,
+      "G1": 3,
+      "G2": 1,
+      "G3": 0,
+      "G4": 0,
+      "G5": 9,
+      "OK": 24
+    },
+    "answers_without_valid_citation": {
+      "count": 1,
+      "question_ids": [
+        "q-0016"
+      ]
+    }
+  }
+}
