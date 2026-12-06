@@ -12,7 +12,7 @@
   "distance": "cosine",
   "points": 3627,
   "qdrant_version": "1.20.0",
-  "config_hash": "aadfb1bab451534425610cb81681377831e3a28c804f164edc9b5c6381c2a7df",
+  "config_hash": "ab68d114a857402eaf84de4bfc69053b49a7072a677a7b3714be94c16036f22f",
   "chunks_sha256": "6d6964cd972639bf9342c36dc66382429d548553261c8e1c44a896e9ec523949",
   "vectors_sha256": "91bab07454698d142bbd1ccec51be94b1a9c7d782e418906892ca4b8452bae5e"
 }

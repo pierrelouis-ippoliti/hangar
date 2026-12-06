@@ -45,17 +45,17 @@ stages:
       nfiles: 18
     - path: src/hangar/core/parsed.py
       hash: md5
-      md5: 23e87fde6cab15ca9bade4ee4effe810
-      size: 10075
+      md5: 268a581540a43950cf61c57368301052
+      size: 10122
     - path: src/hangar/parsing
       hash: md5
-      md5: 5897e4080e174ec327421ec1d49579e7.dir
-      size: 33376
+      md5: a8488d46e2d0c365319b04ba96755e91.dir
+      size: 33423
       nfiles: 9
     - path: src/hangar/pipelines/parse.py
       hash: md5
-      md5: db0a10bcb91ca08362babfb79be288bc
-      size: 4206
+      md5: 41a773378515e66342516d906d45e282
+      size: 4227
     params:
       configs/pipelines/v0.yaml:
         corpus:
@@ -84,19 +84,19 @@ stages:
     outs:
     - path: data/parsed/c1
       hash: md5
-      md5: 29bdc35b5a9f3280bd25099e65f80553.dir
+      md5: c49181b5fb856648ee7fbed100a9fbc2.dir
       size: 8513498
       nfiles: 18
     - path: results/v0/parse-report.json
       hash: md5
-      md5: 7846e37d1474cb4d148678b9dca29ff2
+      md5: 8d40912450c80a9ab81884f9c40af23a
       size: 8715
   chunk:
     cmd: hangar chunk --config configs/pipelines/v0.yaml
     deps:
     - path: data/parsed/c1
       hash: md5
-      md5: 29bdc35b5a9f3280bd25099e65f80553.dir
+      md5: c49181b5fb856648ee7fbed100a9fbc2.dir
       size: 8513498
       nfiles: 18
     - path: src/hangar/chunking
@@ -106,12 +106,12 @@ stages:
       nfiles: 5
     - path: src/hangar/core/chunks.py
       hash: md5
-      md5: 0d67a925c58f21edde53065ddf8251bd
-      size: 7208
+      md5: ada504dbe6b61cb460786f39786d0c9b
+      size: 7255
     - path: src/hangar/pipelines/chunk.py
       hash: md5
-      md5: f14c457288ce4c970b6a499b23302003
-      size: 3437
+      md5: 3fae5f8633b109ac7d533fbcdb44837d
+      size: 3458
     params:
       configs/pipelines/v0.yaml:
         chunking:
@@ -125,7 +125,7 @@ stages:
     outs:
     - path: data/chunks/c1
       hash: md5
-      md5: 9424dec9992a2869aacdeb326edeb11e.dir
+      md5: bb1cdde211a179b2446a07446f444398.dir
       size: 9332857
       nfiles: 2
   embed:
@@ -133,13 +133,13 @@ stages:
     deps:
     - path: data/chunks/c1
       hash: md5
-      md5: 9424dec9992a2869aacdeb326edeb11e.dir
+      md5: bb1cdde211a179b2446a07446f444398.dir
       size: 9332857
       nfiles: 2
     - path: src/hangar/core/vectors.py
       hash: md5
-      md5: 2262b224cc3ff32feb69a4ff2e7b64cb
-      size: 3130
+      md5: e124d89dc42a2c2e3758e57f40da0b9e
+      size: 3177
     - path: src/hangar/embedding
       hash: md5
       md5: a06741ffadc8174ad42a0dcb4ecc76d6.dir
@@ -151,8 +151,8 @@ stages:
       size: 864
     - path: src/hangar/pipelines/embed.py
       hash: md5
-      md5: 7f79bfc228e49fcec128bbcb0541113d
-      size: 4736
+      md5: 4fee2afe5cb7dd30eedb1b7015e3d3ab
+      size: 4757
     - path: src/hangar/pipelines/vector_file.py
       hash: md5
       md5: a220f1b8969e3c87179092db437681d5
@@ -175,7 +175,7 @@ stages:
     outs:
     - path: data/vectors/c1
       hash: md5
-      md5: 05ef949c707c0f94bdbd64415733614e.dir
+      md5: e740094594a089896c9a6745d17d1cf6.dir
       size: 15551528
       nfiles: 2
   index:
@@ -183,18 +183,18 @@ stages:
     deps:
     - path: data/chunks/c1
       hash: md5
-      md5: 9424dec9992a2869aacdeb326edeb11e.dir
+      md5: bb1cdde211a179b2446a07446f444398.dir
       size: 9332857
       nfiles: 2
     - path: data/vectors/c1
       hash: md5
-      md5: 05ef949c707c0f94bdbd64415733614e.dir
+      md5: e740094594a089896c9a6745d17d1cf6.dir
       size: 15551528
       nfiles: 2
     - path: src/hangar/indexing
       hash: md5
-      md5: 656ea17143a32aa79dad0e61f47408e4.dir
-      size: 12079
+      md5: 3c84e1e45a8ea0b8fc4043e3dd8024cd.dir
+      size: 12126
       nfiles: 5
     - path: src/hangar/pipelines/chunk_file.py
       hash: md5
@@ -202,8 +202,8 @@ stages:
       size: 864
     - path: src/hangar/pipelines/index.py
       hash: md5
-      md5: 9395a8ef942f0ae43a678e74599a25e8
-      size: 5432
+      md5: 8bfa68bb2d95f29fc60f1e8da10239c2
+      size: 5453
     - path: src/hangar/pipelines/vector_file.py
       hash: md5
       md5: a220f1b8969e3c87179092db437681d5
@@ -230,7 +230,7 @@ stages:
     outs:
     - path: results/v0/index-manifest.json
       hash: md5
-      md5: c6e76f56aa7adb74ef5d93638f2f4215
+      md5: f95b5a547f2bd92e14901ae735bb5bf7
       size: 620
   seed-run:
     cmd: hangar seed run --release --config configs/pipelines/v0.yaml
@@ -249,7 +249,7 @@ stages:
       size: 1756
     - path: results/v0/index-manifest.json
       hash: md5
-      md5: c6e76f56aa7adb74ef5d93638f2f4215
+      md5: f95b5a547f2bd92e14901ae735bb5bf7
       size: 620
     - path: src/hangar/core/questions.py
       hash: md5
@@ -266,9 +266,9 @@ stages:
       nfiles: 3
     - path: src/hangar/evaluation
       hash: md5
-      md5: 4ee39a479821a393cf0fd01409d71357.dir
-      size: 21706
-      nfiles: 5
+      md5: b5c4eac8b0c7df18bea508fa9a4baef6.dir
+      size: 27053
+      nfiles: 6
     - path: src/hangar/generation
       hash: md5
       md5: 472b6f5f6a6684d0466deeaa7f6fc0b3.dir
@@ -276,8 +276,8 @@ stages:
       nfiles: 6
     - path: src/hangar/indexing
       hash: md5
-      md5: 656ea17143a32aa79dad0e61f47408e4.dir
-      size: 12079
+      md5: 3c84e1e45a8ea0b8fc4043e3dd8024cd.dir
+      size: 12126
       nfiles: 5
     - path: src/hangar/pipelines/answer.py
       hash: md5
@@ -289,8 +289,8 @@ stages:
       size: 3974
     - path: src/hangar/pipelines/seed.py
       hash: md5
-      md5: 59d9a52aac05d8bfcc411157c29eecff
-      size: 12075
+      md5: 5e2e6da6dec629f2e91b0b3693ef76e0
+      size: 16722
     - path: src/hangar/retrieval
       hash: md5
       md5: 9aee74fcb7dcb29a03d823a74e689369.dir
