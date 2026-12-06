@@ -64,7 +64,8 @@ class ParseReport(ParsedModel):
 
     Attributes:
         snapshot: The corpus snapshot, such as ``c1``.
-        config_hash: The hash of the pipeline configuration of the run.
+        config_hash: The hash of the configuration keys the parse stage
+            reads, from ``stage_config_hash``.
         documents: One report per document, in manifest order.
     """
 

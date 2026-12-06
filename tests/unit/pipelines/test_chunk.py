@@ -8,7 +8,7 @@ from hangar.chunking.chunker import ChunkError
 from hangar.chunking.fixed import FixedTokenChunker
 from hangar.chunking.tokens import WhitespaceCounter
 from hangar.core.chunks import Chunk, ChunksMeta
-from hangar.core.config import ChunkingConfig, PipelineConfig, config_hash
+from hangar.core.config import ChunkingConfig, PipelineConfig, stage_config_hash
 from hangar.core.parsed import PageLocation, ParsedDocument, ParsedFile, Passage
 from hangar.pipelines.chunk import run_chunk
 from hangar.pipelines.settings import Settings
@@ -34,7 +34,7 @@ def parsed_file(document_id: str, text: str, config: PipelineConfig) -> ParsedFi
         passages=[passage],
     )
 
-    return ParsedFile(config_hash=config_hash(config), document=document)
+    return ParsedFile(config_hash=stage_config_hash(config, "parse"), document=document)
 
 
 def setup(
@@ -95,7 +95,7 @@ def test_meta_records_the_inputs_the_tokenizer_and_the_counts(
     assert meta == returned
     assert meta.snapshot == "c1"
     assert meta.chunker_id == "fixed3"
-    assert meta.config_hash == config_hash(config)
+    assert meta.config_hash == stage_config_hash(config, "chunk")
     assert meta.tokenizer.model == config.embedding.model
     assert meta.tokenizer.revision == config.embedding.revision
     assert sorted(meta.parsed_files) == ["example-ac", "example-handbook"]

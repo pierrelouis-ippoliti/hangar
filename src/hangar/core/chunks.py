@@ -209,7 +209,8 @@ class ChunksMeta(ChunkModel):
     Attributes:
         snapshot: The corpus snapshot, such as ``c1``.
         chunker_id: The chunker, such as ``fixed512``.
-        config_hash: The hash of the pipeline configuration of the run.
+        config_hash: The hash of the configuration keys the chunk stage
+            reads, from ``stage_config_hash``.
         tokenizer: The tokenizer that counted the tokens.
         parsed_files: The SHA-256 of each parsed file that was read, keyed
             by document ID.

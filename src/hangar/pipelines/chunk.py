@@ -5,7 +5,7 @@ from pathlib import Path
 
 from hangar.chunking.chunker import Chunker, ChunkError
 from hangar.core.chunks import Chunk, ChunksMeta, TokenizerInfo
-from hangar.core.config import PipelineConfig, config_hash
+from hangar.core.config import PipelineConfig, stage_config_hash
 from hangar.core.parsed import ParsedFile
 from hangar.files import file_sha256, replace_folder, write_text
 from hangar.observability.logs import log_context
@@ -59,7 +59,7 @@ def run_chunk(
     meta = ChunksMeta(
         snapshot=snapshot,
         chunker_id=chunker.id,
-        config_hash=config_hash(config),
+        config_hash=stage_config_hash(config, "chunk"),
         tokenizer=TokenizerInfo(
             model=config.embedding.model, revision=config.embedding.revision
         ),

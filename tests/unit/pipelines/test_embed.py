@@ -6,7 +6,7 @@ import pytest
 
 from hangar.chunking.chunker import ChunkError
 from hangar.core.chunks import Chunk
-from hangar.core.config import PipelineConfig, config_hash
+from hangar.core.config import PipelineConfig, stage_config_hash
 from hangar.core.vectors import VectorsMeta
 from hangar.embedding.embedder import EmbedError, HashEmbedder
 from hangar.pipelines.embed import run_embed
@@ -85,7 +85,7 @@ def test_meta_records_the_input_the_embedder_and_the_count(
         "fixed512",
         "bge-m3-dense",
     )
-    assert meta.config_hash == config_hash(config)
+    assert meta.config_hash == stage_config_hash(config, "embed")
     assert meta.embedder.model_dump() == {
         "model_id": "hash",
         "revision": "1",

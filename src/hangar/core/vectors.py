@@ -82,7 +82,8 @@ class VectorsMeta(VectorModel):
         snapshot: The corpus snapshot, such as ``c1``.
         chunker_id: The chunker of the chunks, such as ``fixed512``.
         embedder_id: The embedder, such as ``bge-m3-dense``.
-        config_hash: The hash of the pipeline configuration of the run.
+        config_hash: The hash of the configuration keys the embed stage
+            reads, from ``stage_config_hash``.
         embedder: The model, its revision, its dimension and whether its
             vectors are normalised.
         chunks_sha256: The SHA-256 of the ``chunks.jsonl`` file that was
