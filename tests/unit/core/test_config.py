@@ -304,11 +304,14 @@ def test_the_sections_hash_of_every_section_is_the_whole_file_hash() -> None:
     )
 
 
-def test_a_sections_hash_refuses_a_key_the_configuration_does_not_have() -> None:
+@pytest.mark.parametrize("key", ["chunking.sizes", "chunk.size", "run.name.first"])
+def test_a_sections_hash_refuses_a_key_the_configuration_does_not_have(
+    key: str,
+) -> None:
     config = parse_pipeline_config(valid_data(), SOURCE)
 
-    with pytest.raises(ValueError, match="chunking.sizes"):
-        sections_hash(config, ["chunking.sizes"])
+    with pytest.raises(ValueError, match=re.escape(key)):
+        sections_hash(config, [key])
 
 
 @pytest.mark.parametrize(
