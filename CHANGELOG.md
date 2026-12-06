@@ -18,7 +18,9 @@ Fixed:
 - The data card gives the measured sizes of C1: characters, passages, and empty and garbled pages per document, 3,627 chunks and 1,851,452 tokens. It lists the left-out Standard 571 appendices as a gap. `docs/architecture.md` now holds the failure-cause table of #32 (#98).
 - Only a release run publishes: `hangar seed run` without `--release` keeps its files in its run folder and says so, and `hangar seed summarize` refuses results whose `run.json` is missing, isn't a release run, or has no commit or a dirty one (#97).
 
-### Unreleased · M5 Seed set
+### 0.0.0a5 · M5 Seed set (2026-12-06)
+
+The seed set: 50 questions written by hand before Hangar answered anything, the first release seed run, and its scores by hand. `hangar seed run` answers the set, `hangar seed review` prints what's needed to score one answer, and `hangar seed summarize` turns the scored sheet into `results/v0/summary.json`. On seed set `s1`, 27 answers are fully correct, 17 partly and 6 wrong; 24 have no failure on any dimension.
 
 Added:
 
