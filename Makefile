@@ -36,9 +36,14 @@ qdrant-up:
 qdrant-down:
 	docker compose down
 
-# Rebuild everything from a clean clone.
+# Rebuild everything from a clean clone, then answer the seed set again.
+# dvc repro skips the seed run while its committed outputs are up to date,
+# so the second command forces that stage alone (-s keeps -f from forcing
+# the stages before it). When results/ holds a sheet scored by hand, the
+# run keeps its files in data/runs/ and leaves the committed results alone.
 reproduce: setup qdrant-up
 	uv run --locked dvc repro
+	uv run --locked dvc repro -f -s seed-run
 
 # Delete downloaded documents, pipeline outputs and the Qdrant volume.
 clean-data:
