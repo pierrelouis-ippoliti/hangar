@@ -68,8 +68,20 @@ def test_every_cause_is_counted_even_when_no_row_has_it() -> None:
         "G2": 0,
         "G3": 0,
         "G4": 0,
+        "G5": 0,
         "OK": 2,
     }
+
+
+def test_a_key_fact_left_out_of_the_answer_is_counted_as_g5(tmp_path: Path) -> None:
+    path = tmp_path / "scoring.csv"
+    sheet = SHEET.replace(",hit,2,correct,right,OK,", ",hit,1,correct,right,G5,")
+    path.write_text(sheet)
+
+    scores = summarize_scores(path, questions(), answers())
+
+    assert scores.causes["G5"] == 1
+    assert scores.causes["OK"] == 1
 
 
 def test_answers_without_a_valid_citation_are_counted_and_named() -> None:
@@ -145,7 +157,7 @@ def test_a_value_off_the_rubric_is_refused_with_the_allowed_values(
     assert "q-0001: retrieval 'Hit' is not one of hit, partial, miss" in message
     assert "q-0001: correctness '3' is not one of 0, 1, 2" in message
     assert (
-        "q-0001: cause 'X9' is not one of P1, C1, R1, R2, R3, G1, G2, G3, G4, OK"
+        "q-0001: cause 'X9' is not one of P1, C1, R1, R2, R3, G1, G2, G3, G4, G5, OK"
         in message
     )
 

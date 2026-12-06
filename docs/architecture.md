@@ -481,7 +481,10 @@ The chunk text comes from the local chunks file, `<data folder>/chunks/<snapshot
 | G2 | Wrong or missing citation marker | v7 |
 | G3 | Answered a question it should have refused | v7 |
 | G4 | Refused although the evidence was retrieved | v7 |
+| G5 | A key fact left out, although the retrieved text held it | v7 |
 | OK | No failure | |
+
+`OK` means no failure on any dimension: correctness 2, correct citations (or none for a right abstention) and right behaviour. Every other row gets the code of its main failure, so an answer scored 1 for a missing key fact gets `C1`, `R1` or `G5` depending on why the fact is missing.
 
 The scoring sheet is not a DVC output. DVC would see the hand scores as a changed output and rerun the 50 questions, so it doesn't track the file. A new seed run replaces it with an empty sheet only while it holds no hand scores; once it does, commit or move it first.
 
