@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 
 from hangar.core.chunks import chunker_id
-from hangar.core.config import PipelineConfig, config_hash
+from hangar.core.config import PipelineConfig, stage_config_hash
 from hangar.core.vectors import EmbedderInfo, VectorRecord, VectorsMeta, embedder_id
 from hangar.embedding.embedder import Embedder, EmbedError
 from hangar.files import file_sha256, replace_folder, write_text
@@ -91,7 +91,7 @@ def run_embed(
         snapshot=snapshot,
         chunker_id=chunker,
         embedder_id=embedder_id(config.embedding),
-        config_hash=config_hash(config),
+        config_hash=stage_config_hash(config, "embed"),
         embedder=EmbedderInfo(
             model_id=embedder.model_id,
             revision=embedder.revision,

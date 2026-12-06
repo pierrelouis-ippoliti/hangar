@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 
 from hangar.core.chunks import Chunk, chunker_id
-from hangar.core.config import PipelineConfig, config_hash
+from hangar.core.config import PipelineConfig, stage_config_hash
 from hangar.core.vectors import VectorRecord, VectorsMeta, embedder_id
 from hangar.files import file_sha256, write_text
 from hangar.indexing.index import VectorIndex, VectorIndexError
@@ -107,7 +107,7 @@ def run_index(
         distance=config.index.distance,
         points=points,
         qdrant_version=index.version(),
-        config_hash=config_hash(config),
+        config_hash=stage_config_hash(config, "index"),
         chunks_sha256=chunks_sha256,
         vectors_sha256=file_sha256(vectors_dir / "vectors.parquet"),
     )

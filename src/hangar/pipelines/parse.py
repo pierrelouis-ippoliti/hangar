@@ -3,7 +3,7 @@
 import logging
 from pathlib import Path
 
-from hangar.core.config import PipelineConfig, config_hash
+from hangar.core.config import PipelineConfig, stage_config_hash
 from hangar.core.corpus import DocumentSpec, raw_artifact_id
 from hangar.core.parsed import ParsedDocument, ParsedFile
 from hangar.corpus.manifest import load_snapshot
@@ -64,7 +64,7 @@ def run_parse(
         for document in documents
     ]
 
-    hash_ = config_hash(config)
+    hash_ = stage_config_hash(config, "parse")
     report = ParseReport(
         snapshot=snapshot,
         config_hash=hash_,

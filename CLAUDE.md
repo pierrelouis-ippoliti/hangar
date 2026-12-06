@@ -44,7 +44,7 @@ Rules that cut across files:
 
 - **Stages never modify their inputs**, so a rerun gives the same result.
 - **A variant is a config file, not a code branch.** Nothing in the code asks which version it is running.
-- **Every artifact and run record carries provenance:** config hash (SHA-256 of the resolved pipeline file), commit and dirty flag, input hashes, model revisions.
+- **Every artifact and run record carries provenance:** config hash, commit and dirty flag, input hashes, model revisions. A build artifact's config hash covers only the config sections its stage reads, which are the stage's DVC `params` (ADR-0009). A run record's config hash is the SHA-256 of the whole resolved pipeline file.
 - **Identifiers derive from content and location**, never from run order. Passages look like `faa-h-8083-31b#p142` or `car-sor-96-433#s571.10`. Chunk IDs are a short hash of document ID, chunker ID and offsets.
 - **Positions are character offsets into one canonical text per document.** A chunk's pages or sections are computed from offsets, never guessed. Passages must cover the canonical text exactly once. PDF pages use the 1-based page index as canonical, with the printed label stored alongside.
 - **Only add an interface where a named later version needs it:** v1 evaluation and a W&B run sink; v2 Docling parser and structure-aware chunker; v3 multi-output embedder, sparse and BM25 search, hybrid retriever; v4 reranker; v5 LoRA adapters; v6 query transforms and parent-child chunks; v7 structured answers and citation checking; v9 remote embedder and LLM clients.
@@ -69,7 +69,7 @@ Rules that cut across files:
 - Claude writes the code; the maintainer reviews every pull request. Explain each change in clear, plain language in the PR description.
 - One short branch per issue, named `v<version>/<issue>-<slug>` (for example `v0/2-uv-skeleton`), squash-merged into `main` through a pull request. One pull request per issue.
 - Conventional Commits: `feat`, `fix`, `docs`, `test`, `refactor`, `chore`.
-- Decision records (ADR-0001 to ADR-0008) go in `docs/adr/`, each written in the milestone whose issue asks for it.
+- Decision records (ADR-0001 to ADR-0009) go in `docs/adr/`, each written in the milestone whose issue asks for it.
 
 ## Versions, tags and releases
 

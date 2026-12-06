@@ -1553,7 +1553,7 @@ wheels = [
 
 [[package]]
 name = "hangar"
-version = "0.0.0a5"
+version = "0.0.0.dev0"
 source = { editable = "." }
 dependencies = [
     { name = "huggingface-hub" },

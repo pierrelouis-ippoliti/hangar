@@ -18,7 +18,6 @@ from hangar.pipelines.provenance import code_version
 from hangar.pipelines.runs import ReleaseError
 from hangar.pipelines.seed import (
     NotAReleaseRunError,
-    ScoresWouldBeLostError,
     SeedResultsMissingError,
     SeedReviewError,
     review_seed,
@@ -167,23 +166,31 @@ def write_sheet(folder: Path, rows: list[dict[str, str]]) -> None:
 @pytest.mark.parametrize(
     ("column", "value"), [("correctness", "2"), ("notes", "x"), ("retrieval", "miss")]
 )
-def test_a_new_run_refuses_to_replace_a_sheet_scored_by_hand(
-    fixture_corpus: FixtureCorpus, workspace: Path, column: str, value: str
+def test_a_new_run_keeps_a_sheet_scored_by_hand_and_its_own_files_in_its_run_folder(
+    fixture_corpus: FixtureCorpus,
+    workspace: Path,
+    caplog: pytest.LogCaptureFixture,
+    column: str,
+    value: str,
 ) -> None:
     results = seed(fixture_corpus)
     rows = read_sheet(results)
     rows[1][column] = value
     write_sheet(results, rows)
     before = {name: (results / name).read_bytes() for name in SEED_FILES}
+    caplog.set_level(logging.INFO, logger="hangar.pipelines.seed")
 
-    with pytest.raises(ScoresWouldBeLostError) as error:
-        seed(fixture_corpus, OTHER_RUN_ID)
+    seed(fixture_corpus, OTHER_RUN_ID)
 
-    message = str(error.value)
-    assert str(results / "scoring.csv") in message
-    assert "q-0002" in message
-    assert "commit or move it" in message
+    run_folder = fixture_corpus.data_dir / "runs" / OTHER_RUN_ID
     assert {name: (results / name).read_bytes() for name in SEED_FILES} == before
+    assert all((run_folder / name).is_file() for name in SEED_FILES)
+    assert (
+        f"{results / 'scoring.csv'} is scored by hand (1 of 50 rows), so the "
+        f"published results in {results} were kept and this run was not "
+        f"published; its files are in {run_folder}. To replace the published "
+        f"results, move the scored sheet out of {results} first"
+    ) in caplog.text
 
 
 def test_an_invalid_question_stops_the_run_before_any_answer(

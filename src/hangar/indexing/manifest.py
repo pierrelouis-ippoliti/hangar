@@ -33,7 +33,8 @@ class IndexManifest(BaseModel):
         distance: How Qdrant compares vectors.
         points: How many points the collection holds, one per chunk.
         qdrant_version: The version of the Qdrant server.
-        config_hash: The hash of the pipeline configuration of the run.
+        config_hash: The hash of the configuration keys the index stage
+            reads, from ``stage_config_hash``.
         chunks_sha256: The SHA-256 of the ``chunks.jsonl`` file that was
             read.
         vectors_sha256: The SHA-256 of the ``vectors.parquet`` file that

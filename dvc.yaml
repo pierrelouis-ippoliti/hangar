@@ -139,6 +139,9 @@ stages:
   # before the run, which itself dirties the checkout, so they persist and
   # the run replaces them. The scoring sheet is not a DVC output: it is
   # scored by hand, and DVC would rerun the 50 questions over the scores.
+  # Once the published sheet holds hand scores, a run publishes nothing: it
+  # keeps its files in data/runs/<run ID>/, so the outputs stay as
+  # committed. make reproduce forces this stage (dvc repro -f -s seed-run).
   # Needs Qdrant running and MISTRAL_API_KEY set.
   seed-run:
     cmd: hangar seed run --release --config configs/pipelines/v0.yaml

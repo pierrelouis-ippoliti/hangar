@@ -3,7 +3,7 @@ from typing import Any
 
 import pytest
 
-from hangar.core.config import PipelineConfig, config_hash
+from hangar.core.config import PipelineConfig, stage_config_hash
 from hangar.core.parsed import ParsedFile
 from hangar.parsing.parser import ParseError
 from hangar.parsing.report import ParseCheckError, ParseReport
@@ -36,7 +36,7 @@ def test_every_document_is_parsed_into_the_snapshot_folder(
     ]
 
     parsed = ParsedFile.model_validate_json((folder / "example-ac.json").read_text())
-    assert parsed.config_hash == config_hash(config)
+    assert parsed.config_hash == stage_config_hash(config, "parse")
     assert parsed.document.document_id == "example-ac"
     assert parsed.document.passages[1].id == "example-ac#s1.0"
 
@@ -52,7 +52,7 @@ def test_the_report_is_written_under_the_run_name(
     report = ParseReport.model_validate_json(path.read_text())
     assert report == returned
     assert report.snapshot == "c1"
-    assert report.config_hash == config_hash(config)
+    assert report.config_hash == stage_config_hash(config, "parse")
     assert [d.document_id for d in report.documents] == [
         "example-handbook",
         "example-regulation",

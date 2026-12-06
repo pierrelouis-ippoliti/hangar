@@ -8,7 +8,7 @@ Hangar's code is a set of small stages that read files and write files, with eve
 2. **Domain types sit at the centre and do no I/O.** Documents, passages, chunks and answers are validated data objects.
 3. **External systems sit behind small interfaces.** Qdrant, Mistral, Hugging Face and HTTP downloads are reached through interfaces, and tests swap them for fakes.
 4. **A variant is a configuration file, not a code branch.** Nothing in the code asks which version it is running.
-5. **Every artifact records where it came from:** the configuration hash, the commit, the input hashes and the model revisions.
+5. **Every artifact records where it came from:** a configuration hash (of the keys its stage reads, for a build artifact; see [Configuration hashes](#configuration-hashes)), the commit, the input hashes and the model revisions.
 6. **Identifiers derive from content and location,** never from the order of a run.
 7. **Validation happens at every boundary,** with error messages that name the file and the field.
 8. **An interface exists only where a named later version needs it.** Notebooks never write artifacts.
@@ -132,6 +132,34 @@ Times are in seconds. Retrieval time includes embedding the question. Generation
 
 **The code version** (`pipelines.provenance`). `code_version` returns the commit and the dirty flag as a `core.provenance.CodeVersion`. The build stages only log it: their committed reports leave it out, since a report written before its own commit would always say dirty.
 
+## Configuration hashes
+
+Hangar computes two kinds of configuration hash, both in `core.config` ([ADR-0009](adr/0009-build-artifacts-carry-the-hash-of-the-config-they-read.md)):
+
+- **The run hash** (`config_hash`) covers the whole resolved pipeline file. A run reads all of it, so run IDs, `run.json`, `summary.json` and the release card carry this one.
+- **A stage hash** (`stage_config_hash`) covers only the keys a build stage reads, listed in `STAGE_CONFIG_KEYS`. The parse report and parsed files, the chunk and vector `meta.json` files, and the index manifest carry the hash of their own stage, in their `config_hash` field.
+
+| Stage | Keys it reads and hashes |
+| --- | --- |
+| parse | `corpus`, `parsing`, `run.name` |
+| chunk | `corpus.snapshot`, `chunking`, `embedding.model`, `embedding.revision` |
+| embed | `corpus.snapshot`, `chunking`, `embedding` |
+| index | `corpus.snapshot`, `chunking`, `embedding`, `index`, `run.name` |
+
+These keys are each stage's `params` in `dvc.yaml`, and `tests/integration/test_dvc_stages.py` fails if the two lists differ. So a stage's hash changes exactly when DVC reruns the stage for a configuration change, and a stage DVC leaves alone keeps a hash a clean clone computes again. With the whole-file hash, a change such as a new `evaluation.seed_set` left the committed parse, chunk and vector files with an old hash, and a clean clone rewrote them.
+
+Both hashes are the SHA-256 of one canonical form: the chosen values, in their place in the configuration's nesting, as JSON with sorted keys and no spaces, in UTF-8. Every value is taken after validation, defaults included, so comments, formatting and key order in the file change nothing. `run.name` and `chunking.size` give `{"chunking":{"size":512},"run":{"name":"v0"}}`, and choosing every section gives the run hash.
+
+## Reproducing from a clean clone
+
+`make reproduce` installs the dependencies, starts Qdrant, runs `dvc repro`, then forces the seed run alone with `dvc repro -f -s seed-run`. It needs Docker and `MISTRAL_API_KEY`.
+
+1. `dvc repro` rebuilds what the clone lacks: fetch, parse, chunk, embed and index. With the same inputs and code, the rebuilt files are byte for byte the committed ones, so the checkout stays clean.
+2. `dvc repro` skips the seed run while its committed outputs are up to date, so the second command forces it. `-s` limits `-f` to that one stage; without it, every stage before it would run again.
+3. The seed run answers the 50 questions. `results/v0/scoring.csv` holds the hand scores, so it publishes nothing: its files stay in `data/runs/<run ID>/`, and its log says so (see [Evaluate](#evaluate)). Its DVC outputs are unchanged, so DVC leaves `dvc.lock` as it was and the checkout stays clean.
+
+The rerun reproduces retrieval, not answer text: Mistral Small 4 gives different wording from run to run even at temperature 0, which is why the published run is never replaced by a rerun without a reason.
+
 ## Stages
 
 Each build stage is a DVC stage in `dvc.yaml` that lists the data files, settings and code it reads. Paths that depend on the configuration take their values from `configs/pipelines/v0.yaml` through DVC variables, such as `data/parsed/${corpus.snapshot}` and `results/${run.name}/`. Below the snapshot folder, the code names the chunker and embedder folders (`fixed512`, `bge-m3-dense`) in ways DVC can't compute, so chunk and embed declare the whole snapshot folder as their output. A new chunk size then reruns chunk, embed, index and the seed run, and nothing earlier. A test builds the fixture corpus with a configuration that changes every value naming a folder, and checks each stage writes only inside its declared outputs.
@@ -199,9 +227,9 @@ The parse stage turns each downloaded file into one canonical text, split into p
    - pages, empty pages and garbled pages for PDFs, or numbered sections for the other formats;
    - the parser's warnings.
 
-   It holds the configuration hash, but no time, run ID or commit, so the same files, configuration and code give the same report.
+   It holds the parse stage's configuration hash, but no time, run ID or commit, so the same files, configuration and code give the same report.
 4. It checks each document against `parsing.checks`: a minimum number of characters, a minimum number of numbered sections, and a maximum share of empty and of garbled PDF pages. Every failing document is listed, one line each, and the run stops. The report is still written, so the failure can be read.
-5. Only when every check passes does it write `<data folder>/parsed/<snapshot>/<document ID>.json`: the parsed document with the configuration hash (`core.parsed.ParsedFile`). The folder is written next to the old one, then replaces it whole, so it never mixes two runs.
+5. Only when every check passes does it write `<data folder>/parsed/<snapshot>/<document ID>.json`: the parsed document with the parse stage's configuration hash (`core.parsed.ParsedFile`). The folder is written next to the old one, then replaces it whole, so it never mixes two runs.
 
 The `parse` DVC stage depends on the manifest, `data/raw`, the parsing code, and the `corpus`, `parsing` and `run.name` settings. Like `data/raw`, its outputs have `cache: false`: the parsed files hold the documents' text, and the report is in git.
 
@@ -223,7 +251,7 @@ The chunk stage splits each canonical text into chunks of at most 512 tokens, wi
 1. It reads every file in `<data folder>/parsed/<snapshot>/`, in file name order. No parsed file stops the run and asks for `hangar parse`.
 2. The registry builds the chunker, with the tokenizer of the model named in `embedding`. The tokenizer, about 17 MB, is downloaded the first time, then read from the Hugging Face cache. The model weights aren't needed.
 3. It writes `<data folder>/chunks/<snapshot>/<chunker ID>/chunks.jsonl`, one chunk per line, in document ID order, then in text order.
-4. Next to it, `meta.json` (`core.chunks.ChunksMeta`) records the configuration hash, the tokenizer's model and revision, the SHA-256 of each parsed file read, and the numbers of chunks and tokens. Like the parse report, it holds no time, run ID or commit, so the same inputs give the same file.
+4. Next to it, `meta.json` (`core.chunks.ChunksMeta`) records the chunk stage's configuration hash, the tokenizer's model and revision, the SHA-256 of each parsed file read, and the numbers of chunks and tokens. Like the parse report, it holds no time, run ID or commit, so the same inputs give the same file.
 
 The folder is written next to the old one, then replaces it whole (`files.replace_folder`). On C1, the stage takes about 6 seconds and gives 3,627 chunks and 1,851,452 tokens from 18 documents.
 
@@ -245,7 +273,7 @@ The embed stage turns each chunk into one vector with the dense output of BGE-M3
 2. It sends the chunks to the model 20 batches at a time, and logs its progress after each group.
 3. It checks that there is one vector per chunk and that every vector has the model's dimension.
 4. It writes `<data folder>/vectors/<snapshot>/<chunker ID>/<embedder ID>/vectors.parquet`, such as `vectors/c1/fixed512/bge-m3-dense/`. Each row (`core.vectors.VectorRecord`) holds the chunk ID, the model ID, its revision, and the vector as 32-bit floats: 4 KB per chunk. The embedder ID is the model name and its output, `bge-m3-dense`.
-5. Next to it, `meta.json` (`core.vectors.VectorsMeta`) records the configuration hash, the model, its revision, the dimension, normalisation, the SHA-256 of the chunks file, and the number of vectors. Like the other `meta.json` files, it holds no time, run ID or commit.
+5. Next to it, `meta.json` (`core.vectors.VectorsMeta`) records the embed stage's configuration hash, the model, its revision, the dimension, normalisation, the SHA-256 of the chunks file, and the number of vectors. Like the other `meta.json` files, it holds no time, run ID or commit.
 
 The folder replaces the old one whole, like the other stages' outputs. On C1, the stage took 25 minutes on the laptop's NVIDIA T600 (4 GB) for the 3,627 chunks, with GPU memory at about 2.5 GiB for batch 16, and writes a 15.6 MB file. On the CPU, it would take about an hour.
 
@@ -290,7 +318,7 @@ The index stage loads the chunks and their vectors into one Qdrant collection, w
 2. It checks that the vectors' `meta.json` names the SHA-256 of this chunks file. Otherwise the vectors were made from other chunks, such as an older chunking or a vectors folder copied from a notebook, and the run stops.
 3. It checks that chunks and vectors match one to one: the same number, no chunk with two vectors, no vector without its chunk.
 4. It deletes the collection and builds it again, then checks that the point count equals the chunk count ([ADR-0008](adr/0008-rebuild-the-collection-on-every-index-run.md)). Running it twice leaves the same points.
-5. It writes `results/<run name>/index-manifest.json`, which is committed (`indexing.manifest.IndexManifest`). The manifest records the collection, the snapshot, the chunker, the embedder with its revision and dimension, the distance, the point count, the Qdrant version, the configuration hash, and the SHA-256 of the chunks and vectors files. Like the parse report, it holds no time, run ID or commit; the build time is in the run's log.
+5. It writes `results/<run name>/index-manifest.json`, which is committed (`indexing.manifest.IndexManifest`). The manifest records the collection, the snapshot, the chunker, the embedder with its revision and dimension, the distance, the point count, the Qdrant version, the index stage's configuration hash, and the SHA-256 of the chunks and vectors files. Like the parse report, it holds no time, run ID or commit; the build time is in the run's log.
 
 On C1, Qdrant builds the 3,627 points in about a second.
 
@@ -411,7 +439,7 @@ The attribution follows each source's terms in [`NOTICE.md`](../NOTICE.md), as [
 
 The seed set is 50 questions written by hand in `eval/seed/questions.jsonl`, one JSON record per line, committed before Hangar answers any of them (#30). The seed run answers them and writes a scoring sheet, which is scored by hand (#32), and `hangar seed summarize` counts the scores.
 
-**Naming the seed set.** The version of the questions file has a name, `s1` for v0, kept in the pipeline file as `evaluation.seed_set`. It is part of the configuration hash, like everything else that says what runs. The seed run writes it into `run.json`, `hangar seed summarize` into `summary.json`, and the release card shows it with the file's SHA-256, such as `seed set s1, 50 questions, SHA-256 c20b144d5e85`. The name is `s` followed by a number. Whenever `eval/seed/questions.jsonl` changes after a seed run, give the set the next name (`s2`, then `s3`) in the same commit, so a name never stands for two different files. The SHA-256 remains the exact identity; the name is what a reader quotes. Because the name is in the pipeline file, changing it changes the configuration hash, but among the stages DVC reruns only the seed run, the one that lists `evaluation` among its parameters (index runs on every repro anyway).
+**Naming the seed set.** The version of the questions file has a name, `s1` for v0, kept in the pipeline file as `evaluation.seed_set`. It is part of the run hash, like everything else that says what runs. The seed run writes it into `run.json`, `hangar seed summarize` into `summary.json`, and the release card shows it with the file's SHA-256, such as `seed set s1, 50 questions, SHA-256 c20b144d5e85`. The name is `s` followed by a number. Whenever `eval/seed/questions.jsonl` changes after a seed run, give the set the next name (`s2`, then `s3`) in the same commit, so a name never stands for two different files. The SHA-256 remains the exact identity; the name is what a reader quotes. Because the name is in the pipeline file, changing it changes the run hash. No build stage reads `evaluation`, so their stage hashes stay the same, and among the stages DVC reruns only the seed run, the one that lists `evaluation` among its parameters (index runs on every repro anyway, and writes the same manifest).
 
 **The question record** (`core.questions.QuestionRecord`) holds the fields of #30: `id` (`q-0001` to `q-0050`), `question`, `type`, `authority` (`FAA`, `TC`, `both`, or `none` for an unanswerable question), `expected` (`answer`, `abstain`, or `ask_authority` to ask which authority applies), `evidence`, `reference_answer` (a list of key facts), `origin` (`human`), `author`, `created` (a date such as `2026-11-27`) and `notes`. Each evidence item holds:
 
@@ -439,7 +467,13 @@ Both tests read a draft kept elsewhere when `SEED_QUESTIONS` names it: `SEED_QUE
 3. It writes the scoring sheet, `scoring.csv`, into the same folder.
 4. Once every question is answered, a release run copies the three files to `results/<run name>/`, `results/v0/` for v0, where they replace the previous seed run's files. A run without `--release` is a trial: it publishes nothing, and its log says its files stay in its run folder. A run that stops halfway keeps its answers in its run folder and publishes nothing either. Git keeps the earlier files.
 
-**Hand scores are never replaced.** Before copying anything, a release run compares the published `scoring.csv` with its own sheet. If any row has a filled `correctness`, `citations`, `behaviour`, `cause` or `notes` cell, or a `retrieval` cell that differs from this run's proposal, the run stops with an error that names the file and the questions, and says to commit or move it before rerunning. None of the three files is copied, so the published files always come from one run; this run's files stay in its run folder.
+**Hand scores are never replaced.** Before copying anything, a release run compares the published `scoring.csv` with its own sheet. If any row has a filled `correctness`, `citations`, `behaviour`, `cause` or `notes` cell, or a `retrieval` cell that differs from this run's proposal, the published results are kept: none of the three files is copied, so the published files always come from one run. The run still succeeds, so `make reproduce` can rerun the seed set over a scored baseline. Its files stay in its run folder, and its log says where, as a warning such as:
+
+```text
+results/v0/scoring.csv is scored by hand (50 of 50 rows), so the published results in results/v0 were kept and this run was not published; its files are in data/runs/20261211T090000Z-aadfb1ba. To replace the published results, move the scored sheet out of results/v0 first
+```
+
+To replace the published baseline on purpose, move the scored sheet out of `results/v0/` first (git keeps the committed copy), then run `hangar seed run --release` on a clean commit.
 
 `--release` makes it a release run, the only kind that publishes: it refuses a checkout with changed or untracked files, or one that isn't a git checkout, so `run.json` names the exact commit that ran. It checks this before creating the run folder, so a refused run leaves nothing behind. The DVC stage `seed-run` always passes it. When `dvc repro` changes `dvc.lock` in an earlier stage, the seed run stops; commit `dvc.lock` and run `dvc repro` again. The stage's two outputs are marked `persist`, because DVC would otherwise delete them before the run, and the deletion alone makes the checkout dirty. Without `--release`, a trial run may start from a dirty checkout, and its `run.json`, kept in its run folder, says so: `release` is false and `code.dirty` true.
 
@@ -486,7 +520,7 @@ The chunk text comes from the local chunks file, `<data folder>/chunks/<snapshot
 
 `OK` means no failure on any dimension: correctness 2, correct citations (or none for a right abstention) and right behaviour. Every other row gets the code of its main failure, so an answer scored 1 for a missing key fact gets `C1`, `R1` or `G5` depending on why the fact is missing.
 
-The scoring sheet is not a DVC output. DVC would see the hand scores as a changed output and rerun the 50 questions, so it doesn't track the file. A new seed run replaces it with an empty sheet only while it holds no hand scores; once it does, commit or move it first.
+The scoring sheet is not a DVC output. DVC would see the hand scores as a changed output and rerun the 50 questions, so it doesn't track the file. A new seed run replaces it with an empty sheet only while it holds no hand scores; once it does, the run keeps its files in its run folder instead, until the scored sheet is moved.
 
 **The summary** (`hangar seed summarize`, `evaluation.summary`). Once the sheet is scored, it reads `results/v0/scoring.csv` and `seed-run.jsonl` and writes `results/v0/summary.json`, which is committed with them. It first reads `results/v0/run.json`, and refuses results whose run record is missing, has `release` false, or has no commit or a dirty one, so the published scores always come from a release run on a clean commit. The summary holds:
 

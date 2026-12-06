@@ -14,8 +14,9 @@ version adds its value when it adds the code behind it.
 import hashlib
 import json
 import re
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Annotated, Literal, Self
+from typing import Annotated, Any, Literal, Self
 
 from pydantic import (
     AfterValidator,
@@ -392,12 +393,14 @@ def parse_pipeline_config(data: object, source: str) -> PipelineConfig:
 
 def config_hash(config: PipelineConfig) -> str:
     """
-    Compute the configuration hash that identifies a run's results.
+    Compute the hash of the whole configuration, which identifies a run.
 
     The hash covers the resolved configuration: every value after
     validation, defaults included, written as JSON with sorted keys.
     Comments, formatting and key order in the file don't change it; any
-    change of value does.
+    change of value does. Run records carry it, because a run reads the
+    whole configuration. Build artifacts carry ``stage_config_hash``
+    instead.
 
     Args:
         config: The validated configuration.
@@ -405,9 +408,88 @@ def config_hash(config: PipelineConfig) -> str:
     Returns:
         The SHA-256 of the resolved configuration, as 64 hex characters.
     """
+    return _canonical_sha256(config.model_dump(mode="json"))
+
+
+BuildStage = Literal["parse", "chunk", "embed", "index"]
+
+# The configuration keys each build stage reads. They are the stage's
+# params in dvc.yaml, so a stage's hash changes exactly when DVC reruns the
+# stage for a configuration change, and an unchanged stage keeps the hash
+# of its committed outputs (ADR-0009). tests/integration/test_dvc_stages.py
+# checks that the two lists match.
+STAGE_CONFIG_KEYS: dict[BuildStage, tuple[str, ...]] = {
+    "parse": ("corpus", "parsing", "run.name"),
+    "chunk": ("corpus.snapshot", "chunking", "embedding.model", "embedding.revision"),
+    "embed": ("corpus.snapshot", "chunking", "embedding"),
+    "index": ("corpus.snapshot", "chunking", "embedding", "index", "run.name"),
+}
+
+
+def stage_config_hash(config: PipelineConfig, stage: BuildStage) -> str:
+    """
+    Compute the hash of the configuration keys a build stage reads.
+
+    Args:
+        config: The validated configuration.
+        stage: The build stage, such as ``chunk``.
+
+    Returns:
+        The ``sections_hash`` of the stage's keys in ``STAGE_CONFIG_KEYS``.
+    """
+    return sections_hash(config, STAGE_CONFIG_KEYS[stage])
+
+
+def sections_hash(config: PipelineConfig, keys: Sequence[str]) -> str:
+    """
+    Compute the hash of some keys of the resolved configuration.
+
+    The chosen values keep their place in the configuration's nesting and
+    are written the same way as for ``config_hash``: JSON with sorted keys,
+    no spaces, in UTF-8. For example, ``run.name`` and ``chunking.size``
+    give ``{"chunking":{"size":512},"run":{"name":"v0"}}``. Choosing every
+    section gives the whole configuration, so the hash is then
+    ``config_hash``.
+
+    Args:
+        config: The validated configuration.
+        keys: Dotted keys, such as ``corpus.snapshot``; a section's name,
+            such as ``chunking``, chooses the whole section.
+
+    Returns:
+        The SHA-256 of the chosen values, as 64 hex characters.
+
+    Raises:
+        ValueError: If a key is not in the configuration.
+    """
     resolved = config.model_dump(mode="json")
+    chosen: dict[str, Any] = {}
+
+    for key in keys:
+        _copy_key(resolved, chosen, key)
+
+    return _canonical_sha256(chosen)
+
+
+def _copy_key(source: dict[str, Any], target: dict[str, Any], key: str) -> None:
+    *parents, last = key.split(".")
+
+    for name in parents:
+        if not isinstance(source.get(name), dict):
+            raise ValueError(f"{key} is not a key of the pipeline configuration")
+
+        source = source[name]
+        target = target.setdefault(name, {})
+
+    if last not in source:
+        raise ValueError(f"{key} is not a key of the pipeline configuration")
+
+    target[last] = source[last]
+
+
+def _canonical_sha256(data: dict[str, Any]) -> str:
     canonical = json.dumps(
-        resolved, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        data, sort_keys=True, separators=(",", ":"), ensure_ascii=False
     )
 
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()

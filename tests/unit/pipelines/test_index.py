@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 from qdrant_client import QdrantClient
 
-from hangar.core.config import PipelineConfig, config_hash
+from hangar.core.config import PipelineConfig, stage_config_hash
 from hangar.embedding.embedder import HashEmbedder
 from hangar.indexing.index import VectorIndexError
 from hangar.indexing.manifest import IndexManifest
@@ -95,7 +95,7 @@ def test_the_manifest_records_the_collection_and_its_inputs(
     assert (manifest.embedder.model_id, manifest.embedder.dimension) == ("hash", 8)
     assert (manifest.distance, manifest.points) == ("cosine", 3)
     assert manifest.qdrant_version == "1.20.0"
-    assert manifest.config_hash == config_hash(config)
+    assert manifest.config_hash == stage_config_hash(config, "index")
     vectors = vectors_folder(tmp_path) / "vectors.parquet"
     assert manifest.vectors_sha256 == hashlib.sha256(vectors.read_bytes()).hexdigest()
     chunks = chunks_file(tmp_path).read_bytes()

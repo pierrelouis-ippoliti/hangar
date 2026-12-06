@@ -10,8 +10,10 @@ ID>/``, like those of ``hangar ask --record``:
 
 Once every question is answered, a release run copies the three files to
 ``results/<run name>/``, the committed results, where they replace those of
-the previous seed run. A run without ``--release`` is a trial, and its files
-stay in its run folder.
+the previous seed run. When the published sheet is already scored by hand,
+the published results stay as they are, and the run's files stay in its run
+folder, so a rerun never loses the scores. A run without ``--release`` is a
+trial, and its files stay in its run folder.
 
 Once the sheet is scored, ``summarize_seed`` writes ``summary.json`` next to
 it, with the counts of its scores. It refuses results whose ``run.json`` is
@@ -58,10 +60,6 @@ SUMMARY_FILE = "summary.json"
 logger = logging.getLogger(__name__)
 
 
-class ScoresWouldBeLostError(HangarError):
-    """A published scoring sheet with hand scores, which a new run must not replace."""
-
-
 class SeedResultsMissingError(HangarError):
     """A summary asked for before a seed run published its results."""
 
@@ -92,7 +90,8 @@ def run_seed(
     questions, the prompt file and, for a release run, the checkout. Only
     then is the embedding model loaded and the language model called. Only
     a release run that answers every question publishes its files to
-    ``results/``. Any other run keeps them in its run folder.
+    ``results/``, and only while the published sheet holds no hand scores.
+    Any other run keeps them in its run folder, and says where.
 
     Args:
         settings: Where Hangar runs: the data folder, the Qdrant server,
@@ -116,8 +115,6 @@ def run_seed(
             a complete, valid seed set.
         PromptError: If the prompt file is broken.
         RunFolderExistsError: If the run's folder already exists.
-        ScoresWouldBeLostError: If the published scoring sheet holds hand
-            scores. Nothing is published then.
         ReleaseError: If ``release`` is true and the checkout is not a
             clean commit.
         VectorIndexError: If Qdrant or the collection can't be used.
@@ -174,7 +171,25 @@ def run_seed(
 
         return
 
-    _refuse_to_replace_hand_scores(results_folder / SCORING_FILE, sheet)
+    published_sheet = results_folder / SCORING_FILE
+    scored = _hand_scored_rows(published_sheet, sheet)
+
+    if scored:
+        logger.warning(
+            "%s is scored by hand (%d of %d rows), so the published results in "
+            "%s were kept and this run was not published; its files are in %s. "
+            "To replace the published results, move the scored sheet out of %s "
+            "first",
+            published_sheet,
+            len(scored),
+            len(questions),
+            results_folder,
+            run_folder,
+            results_folder,
+        )
+
+        return
+
     _publish(run_folder, results_folder)
 
 
@@ -219,18 +234,11 @@ class TextKeepingRetriever:
         return results
 
 
-def _refuse_to_replace_hand_scores(published: Path, sheet: str) -> None:
+def _hand_scored_rows(published: Path, sheet: str) -> list[str]:
     if not published.is_file():
-        return
+        return []
 
-    scored = hand_scored_rows(published.read_text(encoding="utf-8"), sheet)
-
-    if scored:
-        raise ScoresWouldBeLostError(
-            f"{published} holds hand scores for {', '.join(scored)}; commit or "
-            "move it before rerunning the seed run. Nothing was published; this "
-            "run's files are in its run folder"
-        )
+    return hand_scored_rows(published.read_text(encoding="utf-8"), sheet)
 
 
 def _publish(run_folder: Path, results_folder: Path) -> None:

@@ -1,11 +1,19 @@
 import copy
+import hashlib
 import re
 from typing import Any
 
 import pydantic
 import pytest
 
-from hangar.core.config import config_hash, parse_pipeline_config
+from hangar.core.config import (
+    BuildStage,
+    PipelineConfig,
+    config_hash,
+    parse_pipeline_config,
+    sections_hash,
+    stage_config_hash,
+)
 from hangar.core.errors import ConfigError
 
 SOURCE = "configs/pipelines/test.yaml"
@@ -274,3 +282,71 @@ def test_changing_any_value_changes_the_hash(path: tuple[str, ...], value: Any) 
     changed = parse_pipeline_config(with_value(valid_data(), path, value), SOURCE)
 
     assert config_hash(changed) != config_hash(original)
+
+
+def test_a_sections_hash_is_the_sha256_of_the_chosen_keys_as_sorted_compact_json() -> (
+    None
+):
+    config = parse_pipeline_config(valid_data(), SOURCE)
+    expected = '{"chunking":{"size":512},"run":{"name":"v0"}}'
+
+    assert (
+        sections_hash(config, ["run.name", "chunking.size"])
+        == hashlib.sha256(expected.encode("utf-8")).hexdigest()
+    )
+
+
+def test_the_sections_hash_of_every_section_is_the_whole_file_hash() -> None:
+    config = parse_pipeline_config(valid_data(), SOURCE)
+
+    assert sections_hash(config, list(PipelineConfig.model_fields)) == config_hash(
+        config
+    )
+
+
+@pytest.mark.parametrize("key", ["chunking.sizes", "chunk.size", "run.name.first"])
+def test_a_sections_hash_refuses_a_key_the_configuration_does_not_have(
+    key: str,
+) -> None:
+    config = parse_pipeline_config(valid_data(), SOURCE)
+
+    with pytest.raises(ValueError, match=re.escape(key)):
+        sections_hash(config, [key])
+
+
+@pytest.mark.parametrize(
+    ("stage", "path", "value", "changes"),
+    [
+        ("parse", ("corpus", "manifest"), "corpus/other.yaml", True),
+        ("parse", ("parsing", "checks", "min_characters"), 500, True),
+        ("parse", ("run", "name"), "v0-rerun", True),
+        ("parse", ("run", "notes"), "a note", False),
+        ("parse", ("chunking", "size"), 256, False),
+        ("parse", ("evaluation", "seed_set"), "s2", False),
+        ("chunk", ("corpus", "snapshot"), "c2", True),
+        ("chunk", ("chunking", "size"), 256, True),
+        ("chunk", ("embedding", "revision"), "0" * 40, True),
+        ("chunk", ("corpus", "manifest"), "corpus/other.yaml", False),
+        ("chunk", ("embedding", "batch_size"), 32, False),
+        ("chunk", ("evaluation", "seed_set"), "s2", False),
+        ("embed", ("chunking", "overlap"), 64, True),
+        ("embed", ("embedding", "batch_size"), 32, True),
+        ("embed", ("parsing", "checks", "min_characters"), 500, False),
+        ("embed", ("run", "name"), "v0-rerun", False),
+        ("embed", ("evaluation", "seed_set"), "s2", False),
+        ("index", ("embedding", "normalize"), False, True),
+        ("index", ("run", "name"), "v0-rerun", True),
+        ("index", ("retrieval", "top_k"), 10, False),
+        ("index", ("generation", "prompt"), "answer-v1", False),
+        ("index", ("evaluation", "seed_set"), "s2", False),
+    ],
+)
+def test_a_stage_hash_changes_only_with_the_keys_the_stage_reads(
+    stage: BuildStage, path: tuple[str, ...], value: Any, changes: bool
+) -> None:
+    original = parse_pipeline_config(valid_data(), SOURCE)
+    changed = parse_pipeline_config(with_value(valid_data(), path, value), SOURCE)
+
+    assert (
+        stage_config_hash(changed, stage) != stage_config_hash(original, stage)
+    ) is changes

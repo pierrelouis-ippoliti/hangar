@@ -301,7 +301,8 @@ class ParsedFile(ParsedModel):
     adds its hash next to the document.
 
     Attributes:
-        config_hash: The hash of the pipeline configuration of the run.
+        config_hash: The hash of the configuration keys the parse stage
+            reads, from ``stage_config_hash``.
         document: The parsed document.
     """
 
