@@ -10,6 +10,10 @@ writes lies inside one of the outputs ``dvc.yaml`` declares for it.
 
 DVC itself is not installed in CI, so the tests read ``dvc.yaml`` as YAML
 and fill in its ``${…}`` variables from the configuration.
+
+A build stage stamps its outputs with the hash of the configuration keys
+it reads (ADR-0009), and those keys must be its DVC params. Otherwise a
+stage DVC doesn't rerun keeps an old hash that a clean clone rewrites.
 """
 
 import re
@@ -24,7 +28,7 @@ from qdrant_client import QdrantClient
 from hangar.chunking.fixed import FixedTokenChunker
 from hangar.chunking.tokens import WhitespaceCounter
 from hangar.core.chunks import chunker_id
-from hangar.core.config import PipelineConfig
+from hangar.core.config import STAGE_CONFIG_KEYS, BuildStage, PipelineConfig
 from hangar.core.vectors import embedder_id
 from hangar.embedding.embedder import HashEmbedder
 from hangar.indexing.naming import collection_name
@@ -43,6 +47,9 @@ PIPELINE_FILE = "configs/pipelines/v0.yaml"
 VARIABLE = re.compile(r"\$\{([\w.]+)\}")
 # The run logs are not stage outputs: each run writes its own.
 LOGS = Path("data/logs")
+# Stages that stamp no configuration hash of their own: fetch writes only
+# the documents, and the seed run's record carries the whole-file hash.
+STAGES_WITHOUT_STAGE_HASH = {"fetch", "seed-run"}
 
 
 def variant_config(corpus: FixtureCorpus) -> tuple[dict[str, Any], PipelineConfig]:
@@ -133,6 +140,29 @@ def test_dvc_reads_its_variables_from_the_pipeline_file() -> None:
     sources = yaml.safe_load(DVC_FILE.read_text())["vars"]
 
     assert [source.split(":")[0] for source in sources] == [PIPELINE_FILE]
+
+
+def declared_params(stage: str) -> list[str]:
+    """
+    The keys of the pipeline file that ``dvc.yaml`` lists as a stage's params.
+    """
+    stages = yaml.safe_load(DVC_FILE.read_text())["stages"]
+    entries = stages[stage]["params"]
+
+    return [key for entry in entries for key in entry[PIPELINE_FILE]]
+
+
+def test_every_build_stage_has_its_list_of_hashed_config_keys() -> None:
+    stages = yaml.safe_load(DVC_FILE.read_text())["stages"]
+
+    assert set(STAGE_CONFIG_KEYS) == set(stages) - STAGES_WITHOUT_STAGE_HASH
+
+
+@pytest.mark.parametrize("stage", sorted(STAGE_CONFIG_KEYS))
+def test_a_build_stage_hashes_exactly_the_config_keys_dvc_tracks_for_it(
+    stage: BuildStage,
+) -> None:
+    assert sorted(STAGE_CONFIG_KEYS[stage]) == sorted(declared_params(stage))
 
 
 def test_every_file_a_stage_writes_is_inside_its_declared_outputs(
